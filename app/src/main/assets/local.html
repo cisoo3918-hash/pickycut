@@ -1,0 +1,1552 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>pickycut 폰 혼자</title>
+<!-- 12-02 v2.0: 조각 줄(영상 여러 개·나누기·지우기)·조각마다 빠르기·확대·멈춤 여러 곳,
+     때 맞춘 자막 여러 개·그림, 색 거르개·장면 넘김, 음악·효과음, 귀(딱 찾기), 말 듣고 자막, 되돌리기, 틀, 한 장씩 넘기기.
+     옛 것 local.html.bak_1202_v20. 앱이 부르는 이름: 골라짐·줄그림·진행·진행글·다됨·말받음·말못받음·음악골라짐·딱찾음·자동자막 -->
+<style>
+:root{--바탕:#F5F6F8;--판:#FFFFFF;--판2:#E9EBEE;--글:#171717;--연:#52565C;--흐림:#8A8F96;--선:#D5D8DC;--점:#E64A25;--좋음:#16803D;--고른바탕:#FFF0EA;--고른글:#B93818}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--바탕)}
+body{margin:0;font-family:"Pretendard Variable",Pretendard,"Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif;color:var(--글);font-size:16px;line-height:1.4;-webkit-font-smoothing:antialiased;word-break:keep-all}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;min-height:52px;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;background:var(--바탕)}
+.표{width:32px;height:32px;border-radius:8px;background:var(--글);color:#fff;display:grid;place-items:center;font-weight:700;font-size:16px;line-height:1;position:relative}
+.표:after{content:"";position:absolute;right:5px;bottom:5px;width:5px;height:5px;border-radius:50%;background:var(--점)}
+.이름{font-size:20px;font-weight:700;letter-spacing:-.02em}
+.혼자{margin-left:auto;font-size:14px;color:var(--연);display:flex;align-items:center;gap:6px;background:var(--판);border:1px solid var(--선);border-radius:16px;padding:4px 10px}
+.혼자:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--좋음)}
+main{padding:4px 16px 0;max-width:560px;margin:0 auto}
+button{font:inherit;cursor:pointer;color:inherit}
+svg.아{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#empty{padding:24px 0}
+#empty h1{margin:0 0 6px;font-size:28px;line-height:1.3;font-weight:700;letter-spacing:-.03em}
+#empty p{margin:0 0 24px;font-size:16px;color:var(--연)}
+.고르기{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;min-height:200px;border:1px solid var(--선);border-radius:12px;background:var(--판);color:var(--글);font-size:20px;font-weight:700}
+.고르기:active{background:var(--고른바탕)}.고르기 svg.아{width:56px;height:56px;color:var(--점)}
+#src{margin-top:10px;font-size:16px;color:var(--연);font-variant-numeric:tabular-nums;text-align:center}
+#src.bad{color:var(--점);font-weight:500}
+/* 무대 */
+.무대틀{display:flex;justify-content:center;background:#000;border-radius:12px;overflow:hidden}
+#stage{position:relative;background:#000;touch-action:none;overflow:hidden}
+#stage video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;background:#000;transform-origin:50% 50%}
+#drawCv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none}
+#stage.그림중 #drawCv{pointer-events:auto;outline:2px dashed var(--점);outline-offset:-2px}
+#stage.확대중{outline:2px dashed #fff;outline-offset:-2px}
+#caps{position:absolute;inset:0;pointer-events:none}
+.capOv{position:absolute;left:50%;transform:translate(-50%,-50%);max-width:88%;white-space:nowrap;padding:.3em .45em;border-radius:.3em;color:#fff;font-weight:700;line-height:1.25;-webkit-text-stroke:.06em #000;paint-order:stroke fill;touch-action:none;user-select:none;-webkit-user-select:none;pointer-events:auto}
+.capOv.띠{background:rgba(0,0,0,.59)}
+.capOv.고름{outline:2px dashed #fff;outline-offset:3px}
+#fadeOv{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+#bigPlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:56px;height:56px;border-radius:50%;background:#fff;display:grid;place-items:center;pointer-events:none}
+#bigPlay svg{width:26px;height:26px;fill:var(--글);stroke:none}
+#stage.그림중 #bigPlay,#stage.확대중 #bigPlay{display:none!important}
+.재생줄{display:flex;align-items:center;gap:6px;margin:10px 0 6px}
+.재생줄 button{width:40px;height:40px;flex:none;border-radius:12px;background:var(--판);border:1px solid var(--선);display:grid;place-items:center;padding:0}
+.재생줄 button svg{width:18px;height:18px;fill:var(--글);stroke:none}
+.재생줄 button svg.선{fill:none;stroke:var(--글);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.재생줄 button:disabled{opacity:.3}
+#now{font-size:16px;font-variant-numeric:tabular-nums;color:var(--연);white-space:nowrap;margin-right:auto}#now b{color:var(--글);font-weight:700}
+/* 조각 줄 */
+#clips{position:relative;display:flex;gap:3px;height:48px;margin:4px 0 6px;overflow-x:auto;scrollbar-width:none}
+#clips::-webkit-scrollbar{display:none}
+.조각{position:relative;flex:none;height:100%;min-width:36px;border-radius:8px;background:#3a3a3f center/cover no-repeat;border:0;padding:0;overflow:hidden}
+.조각 i{position:absolute;left:4px;bottom:2px;font-style:normal;font-size:12px;font-weight:700;color:#fff;text-shadow:0 0 3px #000}
+.조각.고름{outline:3px solid var(--점);outline-offset:-3px}
+#cph{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--점);pointer-events:none;z-index:2}
+/* 고른 조각 자르기 */
+.자름{position:relative;height:56px;margin:4px 0 4px;border-radius:12px;overflow:hidden;background:var(--판)}
+#strip{position:absolute;inset:0;display:flex}#strip img{flex:1;min-width:0;height:100%;object-fit:cover}
+.가림{position:absolute;top:0;bottom:0;background:rgba(0,0,0,.65);pointer-events:none}
+#tbox{position:absolute;top:0;bottom:0;border:3px solid var(--점);border-radius:8px;pointer-events:none}
+#ph{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--점);pointer-events:none;left:0}
+.자름 input[type=range]{position:absolute;left:0;top:0;width:100%;height:100%;margin:0;background:transparent;-webkit-appearance:none;appearance:none;pointer-events:none}
+.자름 input[type=range]::-webkit-slider-runnable-track{height:100%;background:transparent}
+.자름 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:28px;height:56px;border-radius:8px;background:#fff;border:3px solid var(--점)}
+#tlabel{font-size:15px;color:var(--연);font-variant-numeric:tabular-nums;text-align:center}
+#msg{margin:10px 2px 0;font-size:16px;color:var(--연);text-align:center}
+#msg.good{color:var(--좋음);font-weight:500}#msg.bad{color:var(--점);font-weight:500}
+#bar{display:block;width:100%;height:12px;margin:12px 0 0;border:0;border-radius:6px;background:var(--판2);overflow:hidden;-webkit-appearance:none;appearance:none}
+#bar::-webkit-progress-bar{background:var(--판2)}#bar::-webkit-progress-value{background:var(--점);transition:width .3s}
+/* 아래 고정 */
+.아래{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--판);border-top:1px solid var(--선);padding:0 0 calc(10px + env(safe-area-inset-bottom))}
+.아래>*{max-width:560px;margin-left:auto;margin-right:auto}
+#panel{padding:12px 16px 4px;border-bottom:1px solid var(--선);background:var(--바탕);max-height:44vh;overflow-y:auto}
+#panel[hidden]{display:none}
+.판머리{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:20px;font-weight:700}
+.판머리 button{border:0;min-height:48px;padding:0 18px;border-radius:12px;background:var(--판2);color:var(--글);font-size:16px;font-weight:600}
+.쪽판[hidden]{display:none}
+.쪽판 p{margin:0 0 10px;font-size:16px;color:var(--연)}
+.쪽들{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.쪽{height:48px;padding:0 16px;border:1px solid var(--선);background:var(--판);border-radius:12px;font-size:17px;font-weight:600}
+.쪽.켬{background:var(--고른바탕);border:2px solid var(--점);color:var(--고른글)}
+input[type=text]{font:inherit;font-size:18px;min-height:56px;padding:11px 13px;border-radius:12px;border:1px solid var(--선);background:var(--판);color:var(--글);outline:none;width:100%}
+input[type=text]:focus{border-color:var(--점)}
+::placeholder{color:var(--흐림)}
+.줄{display:flex;align-items:center;gap:10px;margin:10px 0}
+.줄 span{font-size:16px;color:var(--연);flex:none}
+input.밀대{flex:1;accent-color:var(--점);min-height:44px}
+.작은단추{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:52px;border:0;border-radius:12px;background:var(--판2);font-size:17px;font-weight:600;margin-bottom:10px}
+.작은단추.주{background:var(--점);color:#fff}
+.줄 .작은단추{margin-bottom:0}
+.작은단추:disabled{opacity:.4}
+.켜끄기{position:relative;width:52px;height:32px;flex:none}
+.켜끄기 input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.켜끄기 i{position:absolute;inset:0;border-radius:16px;background:var(--선);transition:background .2s;pointer-events:none}
+.켜끄기 i:after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.켜끄기 input:checked+i{background:var(--점)}.켜끄기 input:checked+i:after{transform:translateX(20px)}
+label.줄{justify-content:space-between}label.줄>span:first-child{color:var(--글);font-size:17px}
+.목록{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.목록 div{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 6px 0 12px;border:1px solid var(--선);border-radius:12px;background:var(--판);font-size:16px}
+.목록 div.켬{border:2px solid var(--점);background:var(--고른바탕)}
+.목록 div span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.목록 div em{font-style:normal;color:var(--연);font-variant-numeric:tabular-nums;font-size:14px;flex:none}
+.목록 button{width:40px;height:40px;border:0;border-radius:10px;background:var(--판2);font-size:18px;flex:none}
+.색들{display:flex;gap:12px;margin:12px 0;flex-wrap:wrap}
+.색{width:44px;height:44px;border-radius:50%;border:2px solid var(--선);padding:0}
+.색.켬{outline:3px solid var(--점);outline-offset:2px}
+.도구막대{display:flex;justify-content:flex-start;overflow-x:auto;gap:4px;padding:8px 8px 6px;scrollbar-width:none}
+.도구막대::-webkit-scrollbar{display:none}
+.도구{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:64px;min-height:64px;padding:6px 2px;border:0;border-radius:12px;background:none;color:var(--연);font-size:15px;font-weight:600;position:relative}
+.도구 svg.아{width:26px;height:26px}
+.도구.켬{color:var(--고른글);background:var(--고른바탕)}
+.도구.바뀜:before{content:"";position:absolute;top:6px;right:12px;width:7px;height:7px;border-radius:50%;background:var(--점)}
+.도구:disabled{opacity:.3}
+.만들기줄{padding:8px 16px 0}
+#make{display:flex;align-items:center;justify-content:center;width:100%;min-height:60px;border:0;border-radius:12px;font-size:22px;font-weight:700;background:var(--점);color:#fff}
+#make:active{transform:scale(.985)}#make:disabled{opacity:.4}
+#autoPick{background:var(--점);color:#fff;border:0;font-size:24px;font-weight:700}#autoPick .아{fill:#fff}#pick{min-height:110px}
+#autoRun{width:100%;min-height:52px;margin:0 0 8px;font-size:20px;font-weight:700}
+details{margin:18px 0 0;border:1px solid var(--선);border-radius:12px;background:var(--판)}
+details summary{list-style:none;display:flex;align-items:center;gap:10px;padding:14px 16px;font-size:16px;color:var(--연);cursor:pointer}
+details summary::-webkit-details-marker{display:none}
+.속{padding:0 16px 14px}.속 p{margin:0 0 10px;font-size:16px;color:var(--연)}
+:focus-visible{outline:2px solid var(--점);outline-offset:2px}
+</style></head><body>
+<header><span class="표">p</span><span class="이름">pickycut</span><span class="혼자">폰 혼자</span></header>
+<main>
+<div id="empty">
+  <h1>폰에서 바로 만들기</h1><p>컴퓨터·인터넷 없이 이 폰 안에서 만들어요</p>
+  <button id="autoPick" class="고르기" onclick="V24.autoPick()">
+    <svg class="아" viewBox="0 0 24 24"><path d="M12 3l2.2 5.6L20 9.5l-4.5 3.8L17 19l-5-3-5 3 1.5-5.7L4 9.5l5.8-.9z"/></svg>
+    영상만 고르면 알아서 완성</button>
+  <p>공 맞는 순간을 찾아 앞뒤만 남기고, 느리게·제목·자막·음악까지 넣어 갤러리에 저장해요</p>
+  <button id="pick" class="고르기" onclick="EasyEditPhone.pickLocal()">
+    <svg class="아" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg>
+    내가 직접 편집하기</button>
+</div>
+
+<div id="editor" hidden>
+  <div class="무대틀"><div id="stage">
+    <canvas id="drawCv"></canvas>
+    <div id="caps"></div>
+    <div id="fadeOv"></div>
+    <div id="bigPlay"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+  </div></div>
+  <div id="ctrl">
+  <div class="재생줄">
+    <button id="playBtn" aria-label="재생" onclick="togglePlay()"><svg viewBox="0 0 24 24"><path id="playIco" d="M8 5v14l11-7z"/></svg></button>
+    <button aria-label="한 장 앞으로" onclick="한장(-1)"><svg class="선" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button aria-label="한 장 뒤로" onclick="한장(1)"><svg class="선" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <span id="now"><b>0.0</b> / 0.0</span>
+    <button id="undoBtn" aria-label="되돌리기" onclick="되돌리기()" disabled><svg class="선" viewBox="0 0 24 24"><path d="M9 7H5V3"/><path d="M5.5 7A8 8 0 1 1 4 13"/></svg></button>
+    <button id="redoBtn" aria-label="다시 하기" onclick="다시하기()" disabled><svg class="선" viewBox="0 0 24 24"><path d="M15 7h4V3"/><path d="M18.5 7A8 8 0 1 0 20 13"/></svg></button>
+  </div>
+  <div id="clips"></div>
+  <div class="자름"><div id="strip"></div><div class="가림" id="dimL"></div><div class="가림" id="dimR"></div><div id="tbox"></div><div id="ph"></div>
+    <input id="hs" type="range" min="0" max="1" step="0.05" value="0" aria-label="시작"><input id="he" type="range" min="0" max="1" step="0.05" value="1" aria-label="끝"></div>
+  <div id="tlabel"></div>
+  </div>
+</div>
+<div id="src"></div>
+<progress id="bar" max="100" value="0" style="display:none"></progress>
+<div id="msg"></div>
+
+<details>
+  <summary><svg class="아" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>컴퓨터와 같이 쓰기</summary>
+  <div class="속">
+    <p>pickycut 이 켜진 컴퓨터에 닿으면 무거운 편집은 컴퓨터가 해요</p>
+    <button class="작은단추" onclick="EasyEditPhone.retry()">컴퓨터 다시 찾기</button>
+    <input id="addr" type="text" placeholder="다른 컴퓨터 주소 예: http://192.168.0.10:8790">
+    <button class="작은단추" style="margin-top:10px" onclick="EasyEditPhone.setAddr($('addr').value)">이 주소로 열기</button>
+  </div>
+</details>
+<div style="height:calc(var(--아래높이,190px) + 16px)"></div>
+</main>
+
+<div class="아래" id="아래">
+  <div id="panel" hidden>
+    <div class="판머리"><span id="panelTitle"></span><button onclick="openTool(null)">완료</button></div>
+    <div class="쪽판" data-tool="clip"><p id="clipInfo"></p>
+      <div class="줄"><button class="작은단추" onclick="나누기()">여기서 나누기</button><button class="작은단추" onclick="조각지움()">고른 조각 지우기</button></div>
+      <div class="줄"><button class="작은단추" onclick="조각옮김(-1)">앞으로 옮기기</button><button class="작은단추" onclick="조각옮김(1)">뒤로 옮기기</button></div>
+      <button class="작은단추 주" style="margin-top:10px" onclick="EasyEditPhone.pickLocal()">영상 더하기 (뒤에 붙이기)</button>
+      <p>가운데 부분을 빼려면: 뺄 곳 앞에서 나누고, 끝에서 또 나눈 뒤, 가운데 조각을 지워요</p></div>
+    <div class="쪽판" data-tool="cut"><p>아래 영상 줄의 흰 손잡이를 끌어 고른 조각의 앞뒤를 잘라요</p>
+      <button class="작은단추" onclick="조각만보기()">고른 조각만 보기</button></div>
+    <div class="쪽판" data-tool="speed"><p>고른 조각의 빠르기</p>
+      <div class="쪽들" data-for="speed"><button class="쪽" data-v="0.25">아주 느리게</button><button class="쪽" data-v="0.5">느리게</button><button class="쪽" data-v="1">그대로</button><button class="쪽" data-v="1.5">1.5배</button><button class="쪽" data-v="2">2배</button></div>
+      <button class="작은단추" onclick="빠르기모두()">모든 조각을 같은 빠르기로</button></div>
+    <div class="쪽판" data-tool="freeze">
+      <div class="쪽들" data-for="frSec"><button class="쪽" data-v="1">1초</button><button class="쪽 켬" data-v="2">2초</button><button class="쪽" data-v="3">3초</button><button class="쪽" data-v="5">5초</button></div>
+      <button class="작은단추 주" onclick="멈춤넣기()">지금 보이는 장면에서 멈추기</button>
+      <button class="작은단추" onclick="귀부름('freeze')">공 맞는 '딱' 소리로 장면 찾기</button>
+      <div class="목록" id="frList"></div></div>
+    <div class="쪽판" data-tool="zoom"><p>고른 조각을 크게 봐요. 영상 위를 끌어 보는 자리를 옮겨요</p>
+      <div class="줄"><span>크기</span><input id="zoomZ" class="밀대" type="range" min="1" max="3" step="0.1" value="1"></div>
+      <button class="작은단추" onclick="확대처음()">원래 크기로</button></div>
+    <div class="쪽판" data-tool="draw">
+      <div class="쪽들" data-for="drShape"><button class="쪽 켬" data-v="line">선</button><button class="쪽" data-v="arrow">화살표</button><button class="쪽" data-v="circle">원</button></div>
+      <div class="색들" id="drCols"><button class="색 켬" data-c="#E53935" style="background:#E53935" aria-label="빨강"></button><button class="색" data-c="#FFEB3B" style="background:#FFEB3B" aria-label="노랑"></button><button class="색" data-c="#FFFFFF" style="background:#FFFFFF" aria-label="흰색"></button><button class="색" data-c="#171717" style="background:#171717" aria-label="검정"></button></div>
+      <div class="줄"><span>굵기</span><input id="drW" class="밀대" type="range" min="2" max="16" step="1" value="6"></div>
+      <p>보이는 때 (지금 자리부터)</p>
+      <div class="쪽들" data-for="drDur"><button class="쪽 켬" data-v="0">처음부터 끝까지</button><button class="쪽" data-v="2">2초</button><button class="쪽" data-v="3">3초</button><button class="쪽" data-v="5">5초</button></div>
+      <div class="줄"><button class="작은단추" onclick="그림하나지움()">하나 지우기</button><button class="작은단추" onclick="그림모두지움()">모두 지우기</button></div>
+      <p>영상 위에 손가락으로 끌어 그려요</p></div>
+    <div class="쪽판" data-tool="cap">
+      <div class="목록" id="capList"></div>
+      <div class="줄"><button class="작은단추 주" onclick="자막더함()">새 자막</button><button class="작은단추" onclick="자막지움()">고른 자막 지우기</button></div>
+      <div id="capEdit">
+      <input id="cap" type="text" maxlength="60" placeholder="자막 글 예: 오늘도 굿샷" style="margin-top:6px">
+      <div class="줄"><button class="작은단추" onclick="자막때('s')">여기서 나오기</button><button class="작은단추" onclick="자막때('e')">여기서 사라지기</button></div>
+      <p id="capTime"></p>
+      <div class="줄"><span>크기</span><input id="capSz" class="밀대" type="range" min="0.6" max="1.6" step="0.05" value="1"></div>
+      <div class="색들" id="capCols"><button class="색" data-c="#FFFFFF" style="background:#FFFFFF" aria-label="흰색"></button><button class="색" data-c="#FFEB3B" style="background:#FFEB3B" aria-label="노랑"></button><button class="색" data-c="#FF8A3D" style="background:#FF8A3D" aria-label="주황"></button><button class="색" data-c="#7FD3FF" style="background:#7FD3FF" aria-label="하늘"></button><button class="색" data-c="#E53935" style="background:#E53935" aria-label="빨강"></button></div>
+      <div class="쪽들" data-for="capF"><button class="쪽" data-v="bold">굵게</button><button class="쪽" data-v="normal">보통</button><button class="쪽" data-v="serif">붓글씨꼴</button></div>
+      <p>자막 모양 (한 번에 바꾸기)</p>
+      <div class="쪽들" data-for="capS" id="capSBox"><button class="쪽" data-v="">내가 고른 대로</button></div>
+      <button class="작은단추" onclick="자막다듬기()">자막 문장 나누고 긴 줄 줄이기</button>
+      <label class="줄"><span>검은 띠 깔기</span><span class="켜끄기"><input id="capBg" type="checkbox" checked><i></i></span></label>
+      <p>영상 위 자막을 손가락으로 끌면 높이가 옮겨져요</p>
+      </div>
+      <button class="작은단추" onclick="EasyEditPhone.listenCaption()">
+        <svg class="아" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>내가 말해서 자막 넣기</button>
+      <button class="작은단추" onclick="자동자막부름()">영상 속 말을 듣고 자막 저절로</button></div>
+    <div class="쪽판" data-tool="sound">
+      <p>원래 소리 크기</p>
+      <div class="쪽들" data-for="louder"><button class="쪽" data-v="0">끄기</button><button class="쪽" data-v="0.5">작게</button><button class="쪽" data-v="1">그대로</button><button class="쪽" data-v="2">2배</button><button class="쪽" data-v="3">3배</button></div>
+      <p>깔리는 노래 <b id="muName" style="color:var(--글)"></b></p>
+      <button class="작은단추" onclick="EasyEditPhone.pickMusic()">폰에 있는 노래 고르기</button>
+      <label class="줄"><span>노래 깔기</span><span class="켜끄기"><input id="muOn" type="checkbox"><i></i></span></label>
+      <div class="쪽들" data-for="mvol"><button class="쪽" data-v="0.3">작게</button><button class="쪽" data-v="0.6">보통</button><button class="쪽" data-v="1">크게</button></div>
+      <p>효과음 (지금 자리에 넣어요)</p>
+      <div class="쪽들" data-for="sfxK"><button class="쪽 켬" data-v="ding">딩</button><button class="쪽" data-v="whoosh">휙</button><button class="쪽" data-v="clap">짝짝</button><button class="쪽" data-v="pop">뿅</button><button class="쪽" data-v="tock">딱</button></div>
+      <button class="작은단추 주" onclick="효과넣기()">지금 자리에 효과음 넣기</button>
+      <div class="목록" id="sfxList"></div></div>
+    <div class="쪽판" data-tool="look">
+      <p>색 꾸미기</p>
+      <div class="쪽들" data-for="filt"><button class="쪽" data-v="none">그대로</button><button class="쪽" data-v="gray">흑백</button><button class="쪽" data-v="warm">따뜻하게</button><button class="쪽" data-v="cool">시원하게</button><button class="쪽" data-v="vivid">또렷하게</button><button class="쪽" data-v="bright">밝게</button><button class="쪽" data-v="soft">부드럽게</button></div>
+      <label class="줄"><span>조각 사이 어둡게 넘기기</span><span class="켜끄기"><input id="trOn" type="checkbox"><i></i></span></label></div>
+    <div class="쪽판" data-tool="tpl">
+      <button class="작은단추 주" onclick="틀('lesson')">레슨 기본: 공 맞는 순간 느리게+멈춤+자막</button>
+      <button class="작은단추" onclick="틀('lessonHere')">지금 장면을 공 맞는 순간으로 레슨 기본</button>
+      <button class="작은단추" onclick="틀('slow')">느린 스윙: 전체 느리게+위 자막</button>
+      <button class="작은단추" onclick="틀('clean')">깔끔하게: 밝게+어둡게 넘기기</button>
+      <div class="줄"><button class="작은단추" onclick="내틀저장()">지금 꾸밈을 내 틀로</button><button class="작은단추" onclick="내틀쓰기()">내 틀 쓰기</button></div>
+      <p>더 많은 틀 (눌러서 바로 넣어요)</p><div id="tplMore"></div></div>
+    <div class="쪽판" data-tool="more">
+      <div id="moreMenu">
+        <button class="작은단추" onclick="더쪽열기('ratio')">화면 모양 (세로·네모·가로)</button>
+        <button class="작은단추" onclick="더쪽열기('xform')">돌리기 · 뒤집기 · 거꾸로</button>
+        <button class="작은단추" onclick="더쪽열기('anim')">움직이는 확대</button>
+        <button class="작은단추" onclick="더쪽열기('trans')">넘기는 효과 (조각 사이)</button>
+        <button class="작은단추" onclick="더쪽열기('stk')">스티커 붙이기</button>
+        <button class="작은단추" onclick="더쪽열기('rec')">내 목소리 녹음</button>
+        <button class="작은단추" onclick="더쪽열기('tts')">글 읽어 주기 · 소리 다듬기</button>
+        <button class="작은단추" onclick="더쪽열기('mus')">폰이 만든 음악 · 박자에 맞춰 자르기</button>
+        <button class="작은단추" onclick="더쪽열기('bg')">사람만 남기기 (멈춘 장면)</button>
+        <button class="작은단추" onclick="더쪽열기('cmp')">두 스윙 나란히 비교</button>
+        <button class="작은단추" onclick="더쪽열기('an23')">글자·스티커 움직임 (톡 튀기·밀려오기·옮겨 가기)</button>
+        <button class="작은단추" onclick="더쪽열기('pip')">영상 위에 작은 영상 (초록 배경 지우기)</button>
+        <button class="작은단추" onclick="더쪽열기('curve')">빠르기 곡선 (느리게→빠르게·공 맞는 곳만 느리게)</button>
+        <button class="작은단추" onclick="더쪽열기('adv')">사람 가운데 맞추기 · 흔들림 줄이기 · 움직이는 영상 배경</button>
+        <button class="작은단추 주" onclick="더쪽열기('v23')">화질 · 목소리 · 자동 정리 · 소리 빼내기</button>
+      </div>
+      <div id="moreSub" hidden>
+        <button class="작은단추" onclick="더쪽열기('')">← 더보기 목록으로</button>
+        <div class="더쪽" data-m="ratio">
+          <p>영상 모양</p>
+          <div class="쪽들" data-for="ratio"><button class="쪽" data-v="orig">원래대로</button><button class="쪽" data-v="9:16">세로 9:16</button><button class="쪽" data-v="1:1">네모 1:1</button><button class="쪽" data-v="16:9">가로 16:9</button></div>
+          <p>모양이 다를 때</p>
+          <div class="쪽들" data-for="fit"><button class="쪽" data-v="fit">전부 보이게 (검은 띠)</button><button class="쪽" data-v="crop">꽉 채우기 (끝을 잘라요)</button></div>
+        </div>
+        <div class="더쪽" data-m="xform">
+          <p>고른 조각에만 적용돼요</p>
+          <div class="줄"><button class="작은단추" onclick="돌리기()">90도 돌리기</button><button class="작은단추" onclick="뒤집기()">좌우 뒤집기</button></div>
+          <label class="줄"><span>거꾸로 (길이 제한 없음, 소리 없음)</span><span class="켜끄기"><input id="revOn" type="checkbox"><i></i></span></label>
+          <p id="xformInfo"></p>
+        </div>
+        <div class="더쪽" data-m="anim">
+          <p>확대 도구에서 정한 확대에서 시작해 아래 확대로 천천히 바뀌어요</p>
+          <div class="줄"><span>끝 확대</span><input id="z2" class="밀대" type="range" min="1" max="3" step="0.05" value="1"></div>
+          <div class="쪽들" data-for="z2c"><button class="쪽" data-v="c">가운데</button><button class="쪽" data-v="l">왼쪽</button><button class="쪽" data-v="r">오른쪽</button><button class="쪽" data-v="u">위</button><button class="쪽" data-v="d">아래</button></div>
+          <button class="작은단추" onclick="움확끄기()">움직이는 확대 끄기</button>
+        </div>
+        <div class="더쪽" data-m="trans">
+          <p>모두 한 번에</p>
+          <div class="쪽들" data-for="trk"><button class="쪽" data-v="none">없음</button><button class="쪽" data-v="black">검정</button><button class="쪽" data-v="white">하양</button><button class="쪽" data-v="zoom">확대</button><button class="쪽" data-v="push">밀기</button></div>
+          <p>고른 조각 앞 (앞 조각과 이어지는 곳만)</p>
+          <div class="쪽들" data-for="tk"><button class="쪽" data-v="">모두와 같게</button><button class="쪽" data-v="none">없음</button><button class="쪽" data-v="black">검정</button><button class="쪽" data-v="white">하양</button><button class="쪽" data-v="zoom">확대</button><button class="쪽" data-v="push">밀기</button></div>
+        </div>
+        <div class="더쪽" data-m="stk">
+          <p>고른 다음 화면을 눌러 붙여요. 영상 위에서 손가락으로 톡</p>
+          <div class="쪽들" data-for="stkK"><button class="쪽" data-v="">안 붙임</button><button class="쪽" data-v="ball">공</button><button class="쪽" data-v="flag">깃발</button><button class="쪽" data-v="star">별</button><button class="쪽" data-v="check">맞음</button><button class="쪽" data-v="x">틀림</button><button class="쪽" data-v="n1">1</button><button class="쪽" data-v="n2">2</button><button class="쪽" data-v="n3">3</button><button class="쪽" data-v="bubble">말풍선</button></div>
+          <div class="쪽들" data-for="stkSz"><button class="쪽" data-v="0.12">작게</button><button class="쪽" data-v="0.2">보통</button><button class="쪽" data-v="0.3">크게</button></div>
+          <div class="줄"><button class="작은단추" onclick="스티커하나지움()">마지막 스티커 지우기</button><button class="작은단추" onclick="스티커모두지움()">모두 지우기</button></div>
+          <p id="stkInfo"></p>
+        </div>
+        <div class="더쪽" data-m="rec">
+          <p>영상을 보면서 말해요. 소리는 만들 때 영상에 들어가요</p>
+          <button class="작은단추 주" id="recBtn" onclick="녹음토글()">녹음 시작</button>
+          <label class="줄"><span>녹음할 때 원래 소리 낮추기</span><span class="켜끄기"><input id="duckOn" type="checkbox"><i></i></span></label>
+          <div class="목록" id="recList"></div>
+        </div>
+        <div class="더쪽" data-m="tts">
+          <label class="줄"><span>자막을 소리로 읽어 주기</span><span class="켜끄기"><input id="ttsOn" type="checkbox"><i></i></span></label>
+          <button class="작은단추" onclick="읽어보기()">고른 자막 읽어 들어보기</button>
+          <label class="줄"><span>바람·잡소리 줄이기</span><span class="켜끄기"><input id="dnOn" type="checkbox"><i></i></span></label>
+        </div>
+        <div class="더쪽" data-m="mus">
+          <p>폰이 만든 음악 (저작권 걱정 없음) · 분위기마다 빠르기가 달라요</p>
+          <div id="musMore"></div>
+          <div class="줄"><button class="작은단추" onclick="합친음악('beat')">비트</button><button class="작은단추" onclick="합친음악('calm')">잔잔한</button><button class="작은단추" onclick="합친음악('upbeat')">신나는</button></div>
+          <button class="작은단추 주" onclick="박자자르기()">조각 길이를 음악 박자에 맞추기</button>
+          <p id="beatInfo"></p>
+        </div>
+        <div class="더쪽" data-m="bg">
+          <p>고른 조각의 '멈춤' 장면에서 사람만 또렷하게 남겨요. 움직이는 부분에는 안 돼요</p>
+          <div class="쪽들" data-for="bg"><button class="쪽" data-v="">안 함</button><button class="쪽" data-v="blur">배경 흐리게</button><button class="쪽" data-v="dark">배경 어둡게</button></div>
+          <button class="작은단추" onclick="배경미리보기()">지금 장면으로 미리 보기</button>
+          <img id="bgImg" alt="" style="display:none;width:100%;border-radius:12px;margin-bottom:10px">
+        </div>
+        <div class="더쪽" data-m="cmp">
+          <p>두 장면을 나란히 놓고 따로 한 편으로 만들어요 (고른 조각의 지금 남긴 부분)</p>
+          <div class="줄"><button class="작은단추" onclick="비교담기('a')">고른 조각을 A로</button><button class="작은단추" onclick="비교담기('b')">고른 조각을 B로</button></div>
+          <div class="쪽들" data-for="cmpM"><button class="쪽" data-v="lr">왼쪽·오른쪽</button><button class="쪽" data-v="tb">위·아래</button></div>
+          <p id="cmpInfo"></p>
+          <button class="작은단추" onclick="비교미리보기()">먼저 나란히 보기 (여기서 바로 틀어 봐요)</button>
+          <button class="작은단추 주" onclick="makeCmp()">나란히 만들어 갤러리에 저장</button>
+        </div>
+        <div class="더쪽" data-m="v23">
+          <p>영상 화질</p>
+          <div class="쪽들" data-for="qual"><button class="쪽" data-v="orig">원래대로</button><button class="쪽" data-v="720">720</button><button class="쪽" data-v="1080">1080</button><button class="쪽" data-v="4k">4K (원본이 클 때만)</button></div>
+          <p>1초에 나오는 장면 수</p>
+          <div class="쪽들" data-for="fps"><button class="쪽" data-v="0">원래대로</button><button class="쪽" data-v="30">30장 (가볍게)</button></div>
+          <p>원래 소리 목소리 바꾸기</p>
+          <div class="쪽들" data-for="ovfx"><button class="쪽" data-v="none">그대로</button><button class="쪽" data-v="high">높게</button><button class="쪽" data-v="low">낮게</button></div>
+          <p>다른 영상의 소리를 음악으로</p>
+          <button class="작은단추" onclick="소리빼내기()">영상 골라서 그 소리를 음악으로 깔기</button>
+          <p>자동 정리 (고른 조각에)</p>
+          <button class="작은단추" onclick="조용부름()">말 없는 조용한 곳 빼기</button>
+          <button class="작은단추" onclick="하이라이트부름()">공 맞는 곳만 모으기</button>
+          <p id="v23Info"></p>
+        </div>
+        <div class="더쪽" data-m="an23">
+          <p>고른 자막에 써요 (자막을 안 골랐으면 마지막으로 붙인 스티커에)</p>
+          <div class="쪽들" data-for="an23"><button class="쪽" data-v="">없음</button><button class="쪽" data-v="pop">톡 튀기</button><button class="쪽" data-v="slide">밀려오기</button><button class="쪽" data-v="grow">커지기</button><button class="쪽" data-v="fade">흐려지며 나오기</button></div>
+          <button class="작은단추" onclick="끝점시작()">움직여 가게 하기 (끝 자리를 영상에서 톡)</button>
+          <div class="줄"><button class="작은단추" onclick="움직임지움()">움직임 모두 지우기</button><button class="작은단추" onclick="selCap=-1;판채움()">자막 고른 것 풀기 (스티커에 쓰기)</button></div>
+          <p id="anInfo"></p>
+        </div>
+        <div class="더쪽" data-m="pip">
+          <p>영상 위에 작은 둘째 영상을 얹어요 (길이 제한 없음, 둘째 영상 소리도 섞어요)</p>
+          <button class="작은단추 주" onclick="둘째고르기()">둘째 영상 고르기</button>
+          <p>어디에</p>
+          <div class="쪽들" data-for="pipPos"><button class="쪽" data-v="lt">왼쪽 위</button><button class="쪽" data-v="rt">오른쪽 위</button><button class="쪽" data-v="lb">왼쪽 아래</button><button class="쪽" data-v="rb">오른쪽 아래</button></div>
+          <p>크기</p>
+          <div class="쪽들" data-for="pipSz"><button class="쪽" data-v="0.2">작게</button><button class="쪽" data-v="0.3">보통</button><button class="쪽" data-v="0.4">크게</button></div>
+          <p>나오는 길이</p>
+          <div class="쪽들" data-for="pipLn"><button class="쪽" data-v="2">2초</button><button class="쪽" data-v="3">3초</button><button class="쪽" data-v="5">5초</button><button class="쪽" data-v="10">10초</button><button class="쪽" data-v="30">30초</button><button class="쪽" data-v="9999">끝까지</button></div>
+          <div class="줄"><span>둘째 영상에서 시작할 곳</span><input id="pipA" class="밀대" type="range" min="0" max="10" step="0.1" value="0"></div>
+          <div class="줄"><span>둘째 영상 소리 크기 (0 이면 끔, 만들 때 섞여요)</span><input id="pipVol" class="밀대" type="range" min="0" max="2" step="0.1" value="1"></div>
+          <button class="작은단추" onclick="둘째지금()">지금 보는 시각부터 나오게</button>
+          <label class="줄"><span>초록 배경 지우기 (미리보기에도 보여요)</span><span class="켜끄기"><input id="pipGreen" type="checkbox"><i></i></span></label>
+          <div class="줄"><button class="작은단추" onclick="둘째미리()">거기서부터 틀어 보기</button><button class="작은단추" onclick="둘째지움()">둘째 영상 빼기</button></div>
+          <p id="pipInfo"></p>
+        </div>
+        <div class="더쪽" data-m="curve">
+          <p>고른 조각을 여러 조각으로 나누고 조각마다 빠르기를 달리해요</p>
+          <button class="작은단추" onclick="곡선('s2f')">느리게 시작 → 빠르게 끝 (0.5배 → 1배 → 2배)</button>
+          <button class="작은단추" onclick="곡선('f2s')">빠르게 시작 → 느리게 끝 (2배 → 1배 → 0.5배)</button>
+          <button class="작은단추 주" onclick="곡선('impact')">공 맞는 곳만 아주 느리게 (딱 소리를 찾아서)</button>
+          <button class="작은단추" onclick="곡선('impactHere')">지금 보는 장면을 공 맞는 곳으로 느리게</button>
+          <p>나눈 조각 사이에는 어둡게 넘기는 효과를 넣지 않아요. 잘못하면 되돌리기를 눌러요</p>
+        </div>
+        <div class="더쪽" data-m="adv">
+          <p>사람 가운데 맞추기 (고른 조각)</p>
+          <button class="작은단추 주" onclick="사람가운데()">사람을 찾아서 가운데로 확대</button>
+          <p>흔들림 줄이기 (영상 전체, 만드는 데 조금 더 걸리고 화면이 조금 커져요)</p>
+          <label class="줄"><span>손으로 찍은 흔들림 줄이기</span><span class="켜끄기"><input id="stabOn" type="checkbox"><i></i></span></label>
+          <p>움직이는 영상에서 사람만 남기기 (고른 조각 전체, 원래 소리 그대로)</p>
+          <div class="쪽들" data-for="bgv"><button class="쪽" data-v="">안 함</button><button class="쪽" data-v="blur">배경 흐리게</button><button class="쪽" data-v="dark">배경 어둡게</button></div>
+          <p id="advInfo"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="도구막대">
+    <button class="도구" data-tool="clip" disabled><svg class="아" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14"/></svg>영상</button>
+    <button class="도구" data-tool="cut" disabled><svg class="아" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg>자르기</button>
+    <button class="도구" data-tool="speed" disabled><svg class="아" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 1 9-9"/><path d="M12 12l4-4"/></svg>빠르기</button>
+    <button class="도구" data-tool="freeze" disabled><svg class="아" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 9v6M14 9v6"/></svg>멈춤</button>
+    <button class="도구" data-tool="zoom" disabled><svg class="아" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20M10.5 7.5v6M7.5 10.5h6"/></svg>확대</button>
+    <button class="도구" data-tool="draw" disabled><svg class="아" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg>그리기</button>
+    <button class="도구" data-tool="cap" disabled><svg class="아" viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6"/></svg>자막</button>
+    <button class="도구" data-tool="sound" disabled><svg class="아" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>소리</button>
+    <button class="도구" data-tool="look" disabled><svg class="아" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>꾸미기</button>
+    <button class="도구" data-tool="tpl" disabled><svg class="아" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12"/></svg>틀</button>
+    <button class="도구" data-tool="more" disabled><svg class="아" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>더보기</button>
+  </div>
+  <div class="만들기줄"><button id="autoRun" class="작은단추" onclick="V24.autoRun()">알아서 완성</button><button id="make" onclick="make()" disabled>만들어 갤러리에 저장</button></div>
+</div>
+
+<script>
+/*PK23_BEGIN*/var PK23={"stk":{"club":{"n":"골프채","o":"l 0.07 #DDDDDD 0.7 -0.9 -0.5 0.6;p #BDBDBD #666666 0.03 -0.5 0.6 -0.95 0.75 -0.95 0.95 -0.4 0.95"},"tee":{"n":"티","o":"p #E0B070 #7A5A2A 0.03 -0.7 -0.1 0.7 -0.1 0.12 -0.1 0.12 0.9 -0.12 0.9 -0.12 -0.1;c 0 -0.45 0.42 #FFFFFF #999999 0.03"},"hole":{"n":"홀과 깃발","o":"c 0 0.7 0.9 #2E7D32 - 0;c 0 0.7 0.35 #111111 - 0;l 0.05 #EEEEEE 0 0.7 0 -0.9;p #E53935 - 0 0 -0.9 0.7 -0.6 0 -0.3"},"arR":{"n":"화살표 →","o":"l 0.12 #E53935 -0.8 0.0 0.2 0.0;p #E53935 - 0 0.1 -0.6 0.9 0.0 0.1 0.6"},"arL":{"n":"화살표 ←","o":"l 0.12 #E53935 0.8 -0.0 -0.2 0.0;p #E53935 - 0 -0.1 0.6 -0.9 0.0 -0.1 -0.6"},"arU":{"n":"화살표 ↑","o":"l 0.12 #E53935 0.0 0.8 -0.0 -0.2;p #E53935 - 0 -0.6 -0.1 -0.0 -0.9 0.6 -0.1"},"arD":{"n":"화살표 ↓","o":"l 0.12 #E53935 -0.0 -0.8 0.0 0.2;p #E53935 - 0 0.6 0.1 0.0 0.9 -0.6 0.1"},"arUR":{"n":"화살표 ↗","o":"l 0.12 #FFEB3B -0.566 0.566 0.141 -0.141;p #FFEB3B - 0 -0.354 -0.495 0.636 -0.636 0.495 0.354"},"arDR":{"n":"화살표 ↘","o":"l 0.12 #FFEB3B -0.566 -0.566 0.141 0.141;p #FFEB3B - 0 0.495 -0.354 0.636 0.636 -0.354 0.495"},"ring":{"n":"동그라미","o":"c 0 0 0.85 - #E53935 0.1"},"heart":{"n":"하트","o":"p #E53935 #B71C1C 0.03 0.0 -0.244 0.016 -0.321 0.118 -0.495 0.333 -0.633 0.611 -0.626 0.848 -0.456 0.941 -0.185 0.848 0.106 0.611 0.374 0.333 0.615 0.118 0.83 0.016 0.99 0.0 1.05 -0.016 0.99 -0.118 0.83 -0.333 0.615 -0.611 0.374 -0.848 0.106 -0.941 -0.185 -0.848 -0.456 -0.611 -0.626 -0.333 -0.633 -0.118 -0.495 -0.016 -0.321"},"bolt":{"n":"번개","o":"p #FFEB3B #F9A825 0.03 0.2 -0.95 -0.55 0.1 -0.05 0.1 -0.25 0.95 0.55 -0.15 0.05 -0.15"},"plus":{"n":"더하기","o":"l 0.18 #43A047 -0.7 0 0.7 0;l 0.18 #43A047 0 -0.7 0 0.7"},"qm":{"n":"물음표","o":"c 0 0 0.9 #1E88E5 - 0;t 0.8 #FFFFFF 0 ?"},"em":{"n":"느낌표","o":"c 0 0 0.9 #E53935 - 0;t 0.8 #FFFFFF 0 !"},"target":{"n":"과녁","o":"c 0 0 0.9 #E53935 - 0;c 0 0 0.62 #FFFFFF - 0;c 0 0 0.38 #E53935 - 0;c 0 0 0.14 #FFFFFF - 0"},"n4":{"n":"4","o":"c 0 0 0.9 #1E88E5 - 0;t 0.7 #FFFFFF 0 4"},"n5":{"n":"5","o":"c 0 0 0.9 #1E88E5 - 0;t 0.7 #FFFFFF 0 5"},"bubR":{"n":"말풍선(꼬리)","o":"p #FFFFFF #333333 0.04 -1 -0.7 1 -0.7 1 0.3 0.3 0.3 0.5 0.95 -0.1 0.3 -1 0.3;t 0.3 #222222 0 여기!"},"tGood":{"n":"굿샷! 글표","o":"r 0 0 2 0.7 #2E7D32 - 0;t 0.3 #FFFFFF 0 굿샷!"},"tNice":{"n":"나이스! 글표","o":"r 0 0 2 0.7 #1E88E5 - 0;t 0.3 #FFFFFF 0 나이스!"},"tImp":{"n":"임팩트 글표","o":"r 0 0 2 0.7 #E53935 - 0;t 0.3 #FFFFFF 0 임팩트"},"tBack":{"n":"백스윙 글표","o":"r 0 0 2 0.7 #F57C00 - 0;t 0.3 #FFFFFF 0 백스윙"},"tFin":{"n":"피니시 글표","o":"r 0 0 2 0.7 #6A1B9A - 0;t 0.3 #FFFFFF 0 피니시"},"star5":{"n":"노란 별","o":"p #FFD600 #F9A825 0.04 0 -0.95 0.235 -0.324 0.904 -0.294 0.38 0.124 0.558 0.769 0 0.4 -0.558 0.769 -0.38 0.124 -0.904 -0.294 -0.235 -0.324"},"star6":{"n":"여섯 뿔 별","o":"p #FFEB3B #FBC02D 0.04 0 -0.95 0.25 -0.433 0.823 -0.475 0.5 0 0.823 0.475 0.25 0.433 0 0.95 -0.25 0.433 -0.823 0.475 -0.5 0 -0.823 -0.475 -0.25 -0.433"},"star8":{"n":"반짝 별","o":"p #FFFFFF #FFC107 0.05 0 -0.95 0.172 -0.416 0.672 -0.672 0.416 -0.172 0.95 0 0.416 0.172 0.672 0.672 0.172 0.416 0 0.95 -0.172 0.416 -0.672 0.672 -0.416 0.172 -0.95 0 -0.416 -0.172 -0.672 -0.672 -0.172 -0.416"},"sun":{"n":"해","o":"c 0 0 0.45 #FFC107 #FF8F00 0.05;l 0.08 #FFA000 0.62 0 0.92 0;l 0.08 #FFA000 0.438 0.438 0.651 0.651;l 0.08 #FFA000 0 0.62 0 0.92;l 0.08 #FFA000 -0.438 0.438 -0.651 0.651;l 0.08 #FFA000 -0.62 0 -0.92 0;l 0.08 #FFA000 -0.438 -0.438 -0.651 -0.651;l 0.08 #FFA000 -0 -0.62 -0 -0.92;l 0.08 #FFA000 0.438 -0.438 0.651 -0.651"},"moon":{"n":"달","o":"c 0 0 0.8 #FFF59D #F9A825 0.04;c 0.35 -0.2 0.7 #1A237E - 0"},"cloud":{"n":"구름","o":"c -0.35 0.1 0.4 #FFFFFF #90A4AE 0.03;c 0.1 -0.15 0.5 #FFFFFF #90A4AE 0.03;c 0.5 0.15 0.35 #FFFFFF #90A4AE 0.03;r 0.05 0.3 1.4 0.4 #FFFFFF - 0"},"drop":{"n":"물방울","o":"p #29B6F6 #0277BD 0.04 0 -0.95 0.35 -0.4 0.6 0.1 0.55 0.5 0.3 0.8 0 0.9 -0.3 0.8 -0.55 0.5 -0.6 0.1 -0.35 -0.4"},"flame":{"n":"불꽃","o":"p #FF7043 #D84315 0.04 0 -0.95 0.3 -0.5 0.55 -0.1 0.65 0.4 0.4 0.85 0 0.95 -0.4 0.85 -0.65 0.4 -0.55 -0.1 -0.3 -0.45 -0.12 -0.2;p #FFEE58 - 0 0 0.1 0.2 0.4 0.1 0.75 -0.1 0.75 -0.2 0.4"},"crown":{"n":"왕관","o":"p #FFC107 #F57F17 0.04 -0.85 0.6 -0.85 -0.5 -0.45 -0.05 0 -0.7 0.45 -0.05 0.85 -0.5 0.85 0.6;c -0.85 -0.5 0.1 #E53935 - 0;c 0 -0.7 0.1 #1E88E5 - 0;c 0.85 -0.5 0.1 #43A047 - 0"},"trophy":{"n":"우승컵","o":"p #FFC107 #F57F17 0.04 -0.55 -0.8 0.55 -0.8 0.5 -0.1 0.2 0.3 -0.2 0.3 -0.5 -0.1;r 0 0.52 0.28 0.35 #FFB300 - 0;r 0 0.82 0.9 0.2 #8D6E63 - 0"},"medal":{"n":"메달","o":"p #E53935 - 0 -0.45 -0.9 -0.1 -0.9 0.15 -0.1 -0.2 -0.1;p #1E88E5 - 0 0.45 -0.9 0.1 -0.9 -0.15 -0.1 0.2 -0.1;c 0 0.3 0.55 #FFC107 #F57F17 0.06;t 0.5 #F57F17 0.3 1"},"flag2":{"n":"빨간 깃발","o":"l 0.06 #8D6E63 -0.5 -0.9 -0.5 0.9;p #E53935 #B71C1C 0.03 -0.5 -0.9 0.8 -0.5 -0.5 -0.1"},"golfball":{"n":"골프공","o":"c 0 0 0.8 #FFFFFF #BDBDBD 0.05;c -0.3 -0.2 0.08 #CFD8DC - 0;c 0.1 -0.35 0.08 #CFD8DC - 0;c 0.3 0.05 0.08 #CFD8DC - 0;c -0.15 0.2 0.08 #CFD8DC - 0;c 0.1 0.4 0.08 #CFD8DC - 0"},"flagpin":{"n":"홀 깃대","o":"l 0.05 #ECEFF1 0 -0.9 0 0.8;p #FFEB3B #F9A825 0.03 0 -0.9 0.75 -0.6 0 -0.3;c 0 0.8 0.3 #263238 - 0"},"thumb":{"n":"좋아요 손","o":"p #FFCA28 #F57F17 0.04 -0.6 0.05 -0.2 0.05 0.1 -0.85 0.35 -0.85 0.3 -0.3 0.85 -0.3 0.85 0.8 -0.6 0.8;r -0.78 0.42 0.3 0.8 #1E88E5 - 0"},"clap":{"n":"박수","o":"p #FFCA28 #F57F17 0.04 -0.5 0.8 -0.8 0.1 -0.3 -0.7 0 -0.2 0.3 -0.7 0.8 0.1 0.5 0.8;l 0.06 #F57F17 -0.55 -0.9 -0.8 -0.6;l 0.06 #F57F17 0.55 -0.9 0.8 -0.6"},"ok":{"n":"동그라미 오케이","o":"c 0 0 0.85 #43A047 #1B5E20 0.05;p - #FFFFFF 0.14 -0.45 0.0 -0.1 0.4 0.5 -0.3"},"no":{"n":"동그라미 엑스","o":"c 0 0 0.85 #E53935 #B71C1C 0.05;l 0.16 #FFFFFF -0.4 -0.4 0.4 0.4;l 0.16 #FFFFFF 0.4 -0.4 -0.4 0.4"},"warn":{"n":"조심 표","o":"p #FFC107 #E65100 0.06 0 -0.9 0.95 0.8 -0.95 0.8;t 0.7 #212121 0.25 !"},"pin":{"n":"위치 핀","o":"p #E53935 #B71C1C 0.04 0 0.95 -0.5 0.1 -0.6 -0.35 -0.3 -0.75 0 -0.9 0.3 -0.75 0.6 -0.35 0.5 0.1;c 0 -0.35 0.22 #FFFFFF - 0"},"eye":{"n":"눈","o":"p #FFFFFF #263238 0.05 -0.95 0 -0.5 -0.45 0 -0.6 0.5 -0.45 0.95 0 0.5 0.45 0 0.6 -0.5 0.45;c 0 0 0.3 #1565C0 #0D47A1 0.03;c 0 0 0.12 #000000 - 0"},"bulb":{"n":"전구","o":"c 0 -0.2 0.6 #FFEE58 #F9A825 0.05;r 0 0.55 0.55 0.3 #90A4AE - 0;r 0 0.8 0.4 0.15 #607D8B - 0"},"hand":{"n":"가리키는 손","o":"p #FFCA28 #F57F17 0.04 -0.9 0.2 0.1 0.2 0.3 0.1 0.9 0.1 0.9 0.5 0.3 0.5 0.1 0.5 -0.9 0.5;l 0.08 #F57F17 0.3 0.2 0.3 0.5"},"ribbon":{"n":"띠 리본","o":"p #E53935 #B71C1C 0.04 -0.95 -0.3 0.95 -0.3 0.7 0 0.95 0.3 -0.95 0.3 -0.7 0"},"sparkle":{"n":"반짝이","o":"p #FFFFFF #FFD54F 0.04 0 -0.95 0.15 -0.15 0.95 0 0.15 0.15 0 0.95 -0.15 0.15 -0.95 0 -0.15 -0.15"},"burst":{"n":"쾅 폭발","o":"p #FF5252 #FFEB3B 0.06 0 -0.95 0.155 -0.58 0.475 -0.823 0.424 -0.424 0.823 -0.475 0.58 -0.155 0.95 0 0.58 0.155 0.823 0.475 0.424 0.424 0.475 0.823 0.155 0.58 0 0.95 -0.155 0.58 -0.475 0.823 -0.424 0.424 -0.823 0.475 -0.58 0.155 -0.95 0 -0.58 -0.155 -0.823 -0.475 -0.424 -0.424 -0.475 -0.823 -0.155 -0.58;t 0.45 #FFFFFF 0 쾅!"},"clock":{"n":"시계","o":"c 0 0 0.85 #FFFFFF #263238 0.07;l 0.07 #263238 0 0 0 -0.55;l 0.07 #263238 0 0 0.4 0.15"},"hexa":{"n":"육각형","o":"p #8E24AA #4A148C 0.05 0 -0.9 0.779 -0.45 0.779 0.45 0 0.9 -0.779 0.45 -0.779 -0.45"},"diamond":{"n":"다이아","o":"p #4FC3F7 #0277BD 0.05 0 -0.9 0.8 -0.2 0 0.9 -0.8 -0.2"},"music":{"n":"음표","o":"c -0.3 0.5 0.3 #212121 - 0;l 0.1 #212121 -0.02 0.5 -0.02 -0.8;p #212121 - 0 -0.02 -0.8 0.6 -0.5 0.6 -0.2 -0.02 -0.5"},"smile":{"n":"웃는 얼굴","o":"c 0 0 0.9 #FFEB3B #F9A825 0.05;c -0.3 -0.25 0.1 #212121 - 0;c 0.3 -0.25 0.1 #212121 - 0;p - #212121 0.08 -0.5 0.15 -0.25 0.5 0.25 0.5 0.5 0.15"},"swingline":{"n":"스윙 선","o":"l 0.1 #FFEB3B -0.85 0.7 -0.3 -0.6;l 0.1 #FFEB3B -0.3 -0.6 0.3 -0.8;l 0.1 #E53935 0.3 -0.8 0.85 0.7;c 0.85 0.7 0.12 #FFFFFF #999999 0.03"}},"filters":{"sepia":{"n":"옛날 사진","sat":-10,"con":0.05,"bri":0,"hue":0,"gray":0,"sep":0.9},"fade":{"n":"바랜 색","sat":-35,"con":-0.18,"bri":0.08,"hue":0,"gray":0,"sep":0},"drama":{"n":"진하게","sat":25,"con":0.3,"bri":-0.05,"hue":0,"gray":0,"sep":0},"night":{"n":"밤 느낌","sat":-10,"con":0.1,"bri":-0.25,"hue":200,"gray":0,"sep":0},"sunny":{"n":"맑은 날","sat":20,"con":0.08,"bri":0.1,"hue":-8,"gray":0,"sep":0.12},"pastel":{"n":"파스텔","sat":-25,"con":-0.12,"bri":0.18,"hue":0,"gray":0,"sep":0},"noir":{"n":"진한 흑백","sat":0,"con":0.35,"bri":-0.05,"hue":0,"gray":1,"sep":0},"golden":{"n":"황금빛","sat":15,"con":0.05,"bri":0.06,"hue":-14,"gray":0,"sep":0.35},"cine":{"n":"영화처럼","sat":-15,"con":0.18,"bri":-0.06,"hue":8,"gray":0,"sep":0.1},"mint":{"n":"민트","sat":10,"con":0.02,"bri":0.06,"hue":40,"gray":0,"sep":0},"rose":{"n":"분홍빛","sat":12,"con":-0.04,"bri":0.08,"hue":-25,"gray":0,"sep":0.15},"calmdim":{"n":"차분하게","sat":-20,"con":-0.05,"bri":-0.1,"hue":0,"gray":0,"sep":0},"pop":{"n":"톡톡 튀게","sat":55,"con":0.18,"bri":0.04,"hue":0,"gray":0,"sep":0},"coolblue":{"n":"시원한 파랑","sat":8,"con":0.06,"bri":0,"hue":18,"gray":0,"sep":0},"autumn":{"n":"가을빛","sat":18,"con":0.08,"bri":0,"hue":-20,"gray":0,"sep":0.2},"crisp":{"n":"또렷하게","sat":30,"con":0.25,"bri":0.02,"hue":0,"gray":0,"sep":0},"mono2":{"n":"부드러운 흑백","sat":0,"con":0.1,"bri":0.03,"hue":0,"gray":1,"sep":0},"dusk":{"n":"해질녘","sat":12,"con":0.1,"bri":-0.08,"hue":-10,"gray":0,"sep":0.3},"clean2":{"n":"깨끗하게","sat":5,"con":0.12,"bri":0.1,"hue":0,"gray":0,"sep":0}},"sfx":{"swish":{"n":"휙 짧게","w":1,"f0":0.1,"f1":0.6,"dur":0.25,"dec":6,"nz":0,"att":0.02,"h2":0,"am":0},"thud":{"n":"퍽","w":0,"f0":120,"f1":50,"dur":0.22,"dec":14,"nz":0.3,"att":0.003,"h2":0,"am":0},"click":{"n":"딸깍","w":2,"f0":2200,"f1":1200,"dur":0.05,"dec":70,"nz":0.2,"att":0.003,"h2":0,"am":0},"bell":{"n":"종소리","w":0,"f0":880,"f1":880,"dur":1.2,"dec":3,"nz":0,"att":0.002,"h2":0.5,"am":0},"coin":{"n":"동전","w":2,"f0":988,"f1":1319,"dur":0.35,"dec":7,"nz":0,"att":0.003,"h2":0,"am":0},"laser":{"n":"삐용","w":0,"f0":2000,"f1":200,"dur":0.3,"dec":6,"nz":0,"att":0.003,"h2":0,"am":0},"drum":{"n":"둥","w":0,"f0":140,"f1":60,"dur":0.45,"dec":7,"nz":0.1,"att":0.003,"h2":0,"am":0},"snap":{"n":"손가락 딱","w":1,"f0":0.5,"f1":0.9,"dur":0.06,"dec":60,"nz":0,"att":0.003,"h2":0,"am":0},"splash":{"n":"촤악","w":1,"f0":0.3,"f1":0.8,"dur":0.6,"dec":4,"nz":0,"att":0.05,"h2":0,"am":0},"chime":{"n":"딩동","w":0,"f0":1568,"f1":1568,"dur":0.8,"dec":4,"nz":0,"att":0.002,"h2":0.3,"am":0},"buzz":{"n":"삑(틀림)","w":2,"f0":150,"f1":150,"dur":0.35,"dec":3,"nz":0,"att":0.003,"h2":0,"am":0},"beep":{"n":"삑","w":0,"f0":1000,"f1":1000,"dur":0.12,"dec":12,"nz":0,"att":0.003,"h2":0,"am":0},"tick":{"n":"똑딱","w":0,"f0":3000,"f1":3000,"dur":0.03,"dec":150,"nz":0,"att":0.003,"h2":0,"am":0},"blip":{"n":"뾰로롱","w":3,"f0":400,"f1":1600,"dur":0.25,"dec":8,"nz":0,"att":0.003,"h2":0,"am":0},"down":{"n":"풀썩","w":3,"f0":800,"f1":150,"dur":0.4,"dec":6,"nz":0,"att":0.003,"h2":0,"am":0},"boing":{"n":"통통","w":0,"f0":200,"f1":600,"dur":0.35,"dec":5,"nz":0,"att":0.003,"h2":0.4,"am":0},"applause":{"n":"박수 길게","w":1,"f0":0.7,"f1":0.7,"dur":1.0,"dec":2.5,"nz":0,"att":0.05,"h2":0,"am":15},"sparkle":{"n":"반짝","w":0,"f0":3000,"f1":4500,"dur":0.5,"dec":6,"nz":0,"att":0.003,"h2":0.5,"am":25},"horn":{"n":"빵","w":2,"f0":220,"f1":220,"dur":0.5,"dec":3,"nz":0,"att":0.003,"h2":0,"am":0},"stomp":{"n":"쿵","w":0,"f0":70,"f1":35,"dur":0.3,"dec":10,"nz":0,"att":0.003,"h2":0,"am":0},"whoosh2":{"n":"휙 길게","w":1,"f0":0.05,"f1":0.5,"dur":0.5,"dec":4,"nz":0,"att":0.15,"h2":0,"am":0},"whoosh3":{"n":"쏴아","w":1,"f0":0.6,"f1":0.15,"dur":0.7,"dec":3,"nz":0,"att":0.2,"h2":0,"am":0},"riser":{"n":"점점 커지는 소리","w":3,"f0":200,"f1":1600,"dur":0.9,"dec":1.2,"nz":0,"att":0.4,"h2":0,"am":0},"fall":{"n":"뚝 떨어지는","w":0,"f0":1400,"f1":120,"dur":0.5,"dec":5,"nz":0,"att":0.003,"h2":0,"am":0},"pluck":{"n":"띵","w":0,"f0":660,"f1":660,"dur":0.4,"dec":9,"nz":0,"att":0.003,"h2":0.5,"am":0},"pluck2":{"n":"띠링","w":0,"f0":988,"f1":988,"dur":0.5,"dec":8,"nz":0,"att":0.003,"h2":0.4,"am":0},"marimba":{"n":"마림바","w":0,"f0":523,"f1":523,"dur":0.45,"dec":10,"nz":0,"att":0.003,"h2":0.15,"am":0},"kick":{"n":"쿵","w":0,"f0":110,"f1":45,"dur":0.3,"dec":12,"nz":0.1,"att":0.003,"h2":0,"am":0},"snare":{"n":"탁","w":1,"f0":0.8,"f1":0.8,"dur":0.2,"dec":18,"nz":0,"att":0.002,"h2":0,"am":0},"hihat":{"n":"치칙","w":1,"f0":0.97,"f1":0.97,"dur":0.08,"dec":45,"nz":0,"att":0.001,"h2":0,"am":0},"crash":{"n":"쨍","w":1,"f0":0.9,"f1":0.5,"dur":1.2,"dec":3,"nz":0,"att":0.003,"h2":0,"am":0},"wood":{"n":"딱딱이","w":0,"f0":900,"f1":700,"dur":0.1,"dec":40,"nz":0.05,"att":0.003,"h2":0,"am":0},"bubble":{"n":"보글","w":0,"f0":300,"f1":900,"dur":0.18,"dec":14,"nz":0,"att":0.003,"h2":0,"am":0},"drip":{"n":"똑","w":0,"f0":1200,"f1":500,"dur":0.15,"dec":22,"nz":0,"att":0.003,"h2":0,"am":0},"heart":{"n":"두근","w":0,"f0":70,"f1":50,"dur":0.25,"dec":12,"nz":0,"att":0.003,"h2":0.2,"am":0},"ding2":{"n":"땡","w":0,"f0":1319,"f1":1319,"dur":0.9,"dec":5,"nz":0,"att":0.003,"h2":0.6,"am":0},"gong":{"n":"징","w":0,"f0":150,"f1":148,"dur":1.6,"dec":2,"nz":0.02,"att":0.003,"h2":0.7,"am":0},"tada":{"n":"짠","w":2,"f0":523,"f1":784,"dur":0.6,"dec":5,"nz":0,"att":0.003,"h2":0.3,"am":0},"fail":{"n":"삐용","w":3,"f0":500,"f1":150,"dur":0.7,"dec":3,"nz":0,"att":0.003,"h2":0,"am":0},"whistle":{"n":"호루라기","w":0,"f0":2600,"f1":2900,"dur":0.5,"dec":4,"nz":0,"att":0.003,"h2":0,"am":18},"swoosh_up":{"n":"쉭 올라가기","w":1,"f0":0.1,"f1":0.9,"dur":0.3,"dec":6,"nz":0,"att":0.1,"h2":0,"am":0},"swoosh_dn":{"n":"쉭 내려가기","w":1,"f0":0.9,"f1":0.1,"dur":0.3,"dec":6,"nz":0,"att":0.01,"h2":0,"am":0},"zap":{"n":"찌직","w":2,"f0":1800,"f1":300,"dur":0.2,"dec":12,"nz":0.4,"att":0.003,"h2":0,"am":0},"beep2":{"n":"삐삐","w":0,"f0":1500,"f1":1500,"dur":0.3,"dec":4,"nz":0,"att":0.003,"h2":0,"am":10},"chirp":{"n":"짹","w":0,"f0":2400,"f1":3800,"dur":0.12,"dec":14,"nz":0,"att":0.003,"h2":0,"am":0},"cat":{"n":"야옹 같은","w":3,"f0":600,"f1":900,"dur":0.5,"dec":4,"nz":0,"att":0.003,"h2":0,"am":5},"rubber":{"n":"고무 찍","w":3,"f0":900,"f1":300,"dur":0.2,"dec":10,"nz":0,"att":0.003,"h2":0,"am":0},"coin2":{"n":"동전 둘","w":2,"f0":1319,"f1":1760,"dur":0.4,"dec":7,"nz":0,"att":0.003,"h2":0,"am":0},"rumble":{"n":"우르릉","w":1,"f0":0.12,"f1":0.12,"dur":1.0,"dec":2,"nz":0,"att":0.2,"h2":0,"am":9}},"music":{"tense":{"n":"긴장감","bpm":96,"ch":[[57,60,64],[53,57,60],[50,53,57],[52,56,59]],"kick":"x.x.","snare":"....","hat":2,"arp":1,"pad":0.12,"bass":1,"swing":0},"moving":{"n":"감동","bpm":66,"ch":[[60,64,67],[59,62,67],[57,60,64],[53,57,60]],"kick":"x...","snare":"....","hat":0,"arp":3,"pad":0.18,"bass":1,"swing":0},"morning":{"n":"골프장 아침","bpm":84,"ch":[[55,59,62],[50,54,57],[52,55,59],[48,52,55]],"kick":"x.x.","snare":"....","hat":1,"arp":1,"pad":0.1,"bass":1,"swing":0},"chill":{"n":"편안한","bpm":80,"ch":[[62,65,69],[58,62,65],[55,58,62],[57,60,64]],"kick":"x...","snare":"....","hat":1,"arp":3,"pad":0.14,"bass":1,"swing":0},"march":{"n":"씩씩한","bpm":112,"ch":[[60,64,67],[65,69,72],[67,71,74],[60,64,67]],"kick":"x.x.","snare":".x.x","hat":2,"arp":0,"pad":0.08,"bass":2,"swing":0},"sweet":{"n":"포근한","bpm":76,"ch":[[65,69,72],[60,64,67],[62,65,69],[58,62,65]],"kick":"x...","snare":"....","hat":0,"arp":1,"pad":0.16,"bass":1,"swing":0},"epic":{"n":"웅장한","bpm":90,"ch":[[57,60,64],[53,57,60],[60,64,67],[55,59,62]],"kick":"x.x.","snare":"..x.","hat":1,"arp":0,"pad":0.2,"bass":2,"swing":0},"jazz":{"n":"재즈풍","bpm":104,"ch":[[62,65,69,72],[55,59,62,65],[60,64,67,71],[57,61,64,67]],"kick":"x...","snare":".x..","hat":3,"arp":3,"pad":0.09,"bass":1,"swing":1},"bright":{"n":"밝고 가벼운","bpm":118,"ch":[[60,64,67],[55,59,62],[57,60,64],[53,57,60]],"kick":"x.x.","snare":"....","hat":2,"arp":1,"pad":0.07,"bass":1,"swing":0},"sunrise":{"n":"떠오르는 해","bpm":72,"ch":[[60,64,67],[67,71,74],[69,72,76],[65,69,72]],"kick":"x...","snare":"....","hat":0,"arp":3,"pad":0.16,"bass":1,"swing":0},"picnic":{"n":"소풍","bpm":100,"ch":[[60,64,67],[65,69,72],[67,71,74],[60,64,67]],"kick":"x.x.","snare":"....","hat":1,"arp":1,"pad":0.08,"bass":2,"swing":0},"waltz":{"n":"느린 춤","bpm":66,"ch":[[57,60,64],[62,65,69],[64,68,71,74],[57,60,64]],"kick":"x...","snare":"....","hat":0,"arp":1,"pad":0.15,"bass":1,"swing":0},"lofi":{"n":"차분한 로파이","bpm":78,"ch":[[62,65,69,72],[67,71,74,77],[60,64,67,71],[57,60,64,67]],"kick":"x..x","snare":"..x.","hat":1,"arp":3,"pad":0.1,"bass":1,"swing":1},"funk":{"n":"신나는 펑키","bpm":108,"ch":[[57,60,64,67],[62,66,69,72],[57,60,64,67],[64,68,71,74]],"kick":"x.xx","snare":".x.x","hat":3,"arp":1,"pad":0.05,"bass":2,"swing":1},"dreamy":{"n":"꿈결","bpm":62,"ch":[[65,69,72,76],[64,67,71,74],[62,65,69,72],[67,71,74,77]],"kick":"x...","snare":"....","hat":0,"arp":3,"pad":0.2,"bass":1,"swing":0},"adventure":{"n":"모험","bpm":124,"ch":[[57,60,64],[60,64,67],[55,59,62],[62,65,69]],"kick":"x.x.","snare":".x.x","hat":2,"arp":1,"pad":0.07,"bass":2,"swing":0},"sunset":{"n":"노을","bpm":70,"ch":[[64,67,71,74],[69,72,76,79],[62,66,69,73],[67,71,74,78]],"kick":"x...","snare":"....","hat":0,"arp":3,"pad":0.18,"bass":1,"swing":0},"rainy":{"n":"비 오는 날","bpm":64,"ch":[[57,60,64,67],[53,57,60,64],[60,64,67,71],[55,59,62,65]],"kick":"x...","snare":"....","hat":0,"arp":1,"pad":0.17,"bass":1,"swing":0},"hero":{"n":"영웅","bpm":100,"ch":[[55,59,62],[60,64,67],[62,66,69],[55,59,62]],"kick":"x.x.","snare":"..x.","hat":1,"arp":0,"pad":0.2,"bass":2,"swing":0},"cute":{"n":"귀여운","bpm":112,"ch":[[72,76,79],[67,71,74],[69,72,76],[65,69,72]],"kick":"x.x.","snare":"....","hat":2,"arp":1,"pad":0.06,"bass":2,"swing":0},"mystery":{"n":"수상한","bpm":84,"ch":[[57,60,64],[56,59,63],[53,57,60],[52,56,59,62]],"kick":"x...","snare":"....","hat":0,"arp":1,"pad":0.12,"bass":1,"swing":0},"sport":{"n":"운동 시작","bpm":128,"ch":[[60,63,67],[56,60,63],[63,67,70],[58,62,65]],"kick":"x.x.","snare":".x.x","hat":2,"arp":1,"pad":0.07,"bass":2,"swing":0},"cozy":{"n":"아늑한","bpm":74,"ch":[[60,64,67,71],[57,60,64,67],[62,65,69,72],[67,71,74,77]],"kick":"x...","snare":"....","hat":0,"arp":3,"pad":0.15,"bass":1,"swing":0},"hope":{"n":"희망","bpm":88,"ch":[[62,66,69],[67,71,74],[64,67,71],[69,73,76]],"kick":"x...","snare":"....","hat":1,"arp":1,"pad":0.12,"bass":1,"swing":0},"night2":{"n":"고요한 밤","bpm":58,"ch":[[57,60,64],[55,59,62],[53,57,60],[52,56,59,62]],"kick":"x...","snare":"....","hat":0,"arp":3,"pad":0.22,"bass":1,"swing":0},"swing2":{"n":"스윙 재즈","bpm":120,"ch":[[60,64,67,71],[57,60,64,67],[62,65,69,72],[67,71,74,77]],"kick":"x...","snare":".x..","hat":3,"arp":3,"pad":0.07,"bass":1,"swing":1},"trailer":{"n":"웅장한 예고","bpm":92,"ch":[[57,60,64],[53,57,60],[55,59,62],[52,56,59]],"kick":"x...","snare":"..x.","hat":0,"arp":0,"pad":0.24,"bass":2,"swing":0},"breeze":{"n":"산들바람","bpm":82,"ch":[[67,71,74],[60,64,67],[64,67,71],[62,67,69]],"kick":"x...","snare":"....","hat":0,"arp":1,"pad":0.12,"bass":1,"swing":0},"party":{"n":"신나는 파티","bpm":130,"ch":[[60,64,67],[69,72,76],[65,69,72],[67,71,74]],"kick":"x.x.","snare":".x.x","hat":2,"arp":1,"pad":0.06,"bass":2,"swing":0},"thanks":{"n":"고마운 마음","bpm":68,"ch":[[65,69,72],[62,65,69],[67,71,74],[60,64,67]],"kick":"x...","snare":"....","hat":0,"arp":3,"pad":0.16,"bass":1,"swing":0}},"musicOld":{"calm":"잔잔한","upbeat":"신나는","beat":"비트"},"capst":{"basic":{"n":"기본 (검은 테두리)","col":"#FFFFFF","sc":"#000000","sw":0.12,"sh":"","shd":0,"band":"","ba":0},"yellow":{"n":"노랑 + 검은 테두리","col":"#FFEB3B","sc":"#000000","sw":0.14,"sh":"","shd":0,"band":"","ba":0},"bandB":{"n":"흰 글 + 검은 띠","col":"#FFFFFF","sc":"#000000","sw":0,"sh":"","shd":0,"band":"#000000","ba":0.6},"bandW":{"n":"검은 글 + 흰 띠","col":"#111111","sc":"#FFFFFF","sw":0,"sh":"","shd":0,"band":"#FFFFFF","ba":0.85},"neon":{"n":"형광 초록 + 그림자","col":"#76FF03","sc":"#003300","sw":0.08,"sh":"#000000","shd":0.06,"band":"","ba":0},"red":{"n":"빨강 + 흰 테두리","col":"#E53935","sc":"#FFFFFF","sw":0.14,"sh":"","shd":0,"band":"","ba":0},"shadow":{"n":"흰 글 + 그림자만","col":"#FFFFFF","sc":"#000000","sw":0,"sh":"#000000","shd":0.07,"band":"","ba":0},"blueBand":{"n":"흰 글 + 파랑 띠","col":"#FFFFFF","sc":"#000000","sw":0,"sh":"","shd":0,"band":"#1565C0","ba":0.85},"orangeBand":{"n":"검은 글 + 주황 띠","col":"#111111","sc":"#000000","sw":0,"sh":"","shd":0,"band":"#FFA726","ba":0.9},"pink":{"n":"분홍 + 흰 테두리","col":"#FF80AB","sc":"#FFFFFF","sw":0.14,"sh":"","shd":0,"band":"","ba":0},"gold":{"n":"금색 + 갈색 테두리","col":"#FFD54F","sc":"#5D4037","sw":0.14,"sh":"#000000","shd":0.04,"band":"","ba":0},"sky":{"n":"하늘색 + 남색 테두리","col":"#7FD3FF","sc":"#0D2B5B","sw":0.14,"sh":"","shd":0,"band":"","ba":0},"greenBand":{"n":"흰 글 + 초록 띠","col":"#FFFFFF","sc":"#000000","sw":0,"sh":"","shd":0,"band":"#2E7D32","ba":0.85},"purple":{"n":"보라 + 흰 테두리","col":"#CE93D8","sc":"#FFFFFF","sw":0.14,"sh":"","shd":0,"band":"","ba":0},"redBand":{"n":"흰 글 + 빨간 띠","col":"#FFFFFF","sc":"#000000","sw":0,"sh":"","shd":0,"band":"#C62828","ba":0.85},"yBand":{"n":"검은 글 + 노란 띠","col":"#111111","sc":"#000000","sw":0,"sh":"","shd":0,"band":"#FFEB3B","ba":0.95},"mintS":{"n":"민트 + 진한 테두리","col":"#69F0AE","sc":"#004D40","sw":0.14,"sh":"","shd":0,"band":"","ba":0},"orange":{"n":"주황 + 흰 테두리","col":"#FF9800","sc":"#FFFFFF","sw":0.14,"sh":"","shd":0,"band":"","ba":0},"whiteGlow":{"n":"흰 글 + 푸른 빛","col":"#FFFFFF","sc":"#1565C0","sw":0.1,"sh":"#0D47A1","shd":0.05,"band":"","ba":0},"blackBandS":{"n":"노란 글 + 검은 띠","col":"#FFEB3B","sc":"#000000","sw":0,"sh":"","shd":0,"band":"#000000","ba":0.8},"navyBand":{"n":"흰 글 + 남색 띠","col":"#FFFFFF","sc":"#000000","sw":0,"sh":"","shd":0,"band":"#0D2B5B","ba":0.9},"cyan":{"n":"하늘 + 검은 테두리","col":"#18FFFF","sc":"#000000","sw":0.14,"sh":"","shd":0,"band":"","ba":0},"limeS":{"n":"연두 + 그림자","col":"#C6FF00","sc":"#33691E","sw":0.08,"sh":"#000000","shd":0.05,"band":"","ba":0},"softPink":{"n":"분홍 띠","col":"#FFFFFF","sc":"#000000","sw":0,"sh":"","shd":0,"band":"#EC407A","ba":0.85},"brownGold":{"n":"금색 + 진한 그림자","col":"#FFE082","sc":"#3E2723","sw":0.1,"sh":"#000000","shd":0.06,"band":"","ba":0}},"tr":{"none":{"n":"없음","d":0},"black":{"n":"검정","d":0.3},"white":{"n":"하양","d":0.3},"zoom":{"n":"확대","d":0.3},"push":{"n":"밀기 ←","d":0.3},"pushR":{"n":"밀기 →","d":0.3},"pushU":{"n":"밀기 ↑","d":0.3},"pushD":{"n":"밀기 ↓","d":0.3},"zoomOut":{"n":"줄어들며","d":0.3},"spin":{"n":"돌며","d":0.4},"squeeze":{"n":"납작→펴짐","d":0.3},"fastZoom":{"n":"빠른 확대","d":0.15},"flash":{"n":"번쩍","d":0.15},"grow":{"n":"작게 시작","d":0.4}},"quality":{"720":1280,"1080":1920,"4k":3840}};/*PK23_END*/
+function $(i){return document.getElementById(i)}
+function say(t,cls){var m=$('msg');m.textContent=t;m.className=cls||''}
+function r2(x){return Math.round(x*100)/100}
+function cl(v,a,b){return Math.max(a,Math.min(b,v))}
+var 이름={clip:'영상 조각',cut:'자르기',speed:'빠르기',freeze:'멈춤',zoom:'확대',draw:'그리기',cap:'자막',sound:'소리·음악',look:'꾸미기',tpl:'틀',more:'더보기'};
+var 지금도구=null;
+
+/* ── 편집 상태(이것 하나를 그대로 만들기로 보낸다) ── */
+var S={clips:[],filt:'none',tr:false,louder:1,music:{on:false,vol:0.6},sfx:[],caps:[],draws:[],
+  ratio:'orig',fit:'fit',trk:'black',rec:[],duck:false,tts:{on:false},denoise:false,stk:[],cmp:null,qual:'orig',fps:0,ovfx:'none',layers:[],color:null,vig:0,mask:null,maskdim:0.9};
+/* 옛 저장(새 칸 없음)이 되돌리기로 돌아와도 안 깨지게 */
+function 새칸채움(){S.layers=S.layers||[];S.color=S.color||null;S.vig=S.vig||0;S.mask=S.mask||null;if(S.maskdim==null)S.maskdim=0.9;S.ratio=S.ratio||'orig';S.fit=S.fit||'fit';S.trk=S.trk||'black';S.rec=S.rec||[];S.stk=S.stk||[];S.tts=S.tts||{on:false};S.duck=!!S.duck;S.denoise=!!S.denoise;S.cmp=S.cmp||null}
+var SRC=[],sel=0,selCap=-1,P=[],TOT=0,T=0,재생중=false,MUS=null;
+var 멈춤길이=2,펜모양='line',펜색='#E53935',그림때=0,효과종류='ding',귀용도='';
+
+/* 조각 목록: LocalEdit.java pieces() 와 같은 규칙 */
+function 조각계산(){P=[];var o=0;
+  S.clips.forEach(function(c,ci){if(c.b-c.a<0.1)return;var eb=c.b;
+    if(c.card){var hd=cl(c.b-c.a,0.3,60);var q0={ci:ci,s:c.s||0,still:true,a:c.a,b:c.a,hold:hd,sp:1,card:true};q0.d=hd;q0.o=o;o+=q0.d;P.push(q0);return}
+    if(c.rev){var bb=c.b;
+      var q={ci:ci,s:c.s,a:c.a,b:bb,sp:c.sp,rev:true};q.d=(q.b-q.a)/q.sp;q.o=o;o+=q.d;P.push(q);return}
+    var fr=(c.fr||[]).filter(function(f){return f.at>=c.a-0.05&&f.at<=eb+0.05&&f.sec>=0.1}).slice(0,10)
+      .map(function(f){return{at:cl(f.at,c.a,eb),sec:Math.min(5,f.sec)}}).sort(function(x,y){return x.at-y.at});
+    var cur=c.a,mine=[];
+    fr.forEach(function(f){if(f.at-cur>=0.05)mine.push({ci:ci,s:c.s,a:cur,b:f.at,sp:c.sp});mine.push({ci:ci,s:c.s,still:true,a:f.at,b:f.at,hold:f.sec,sp:1});cur=Math.max(cur,f.at)});
+    if(eb-cur>=0.05)mine.push({ci:ci,s:c.s,a:cur,b:eb,sp:c.sp});
+    mine.forEach(function(p){p.d=p.still?p.hold:(p.b-p.a)/p.sp;p.o=o;o+=p.d;P.push(p)})});
+  TOT=o}
+function 조각찾기(t){for(var k=0;k<P.length;k++)if(t<P[k].o+P[k].d-1e-6)return k;return P.length-1}
+function 원본때(t){var k=조각찾기(t),p=P[k];if(!p)return null;return{k:k,ci:p.ci,p:p,t:p.still?p.a:p.rev?p.b-(t-p.o)*p.sp:p.a+(t-p.o)*p.sp}}
+function 결과때(ci,t){for(var k=0;k<P.length;k++){var p=P[k];if(p.ci===ci&&!p.still&&t>=p.a-1e-3&&t<=p.b+1e-3)return p.rev?p.o+(p.b-t)/p.sp:p.o+(t-p.a)/p.sp}
+  for(k=0;k<P.length;k++)if(P[k].ci===ci)return P[k].o;return 0}
+function 조각시작(ci){for(var k=0;k<P.length;k++)if(P[k].ci===ci)return P[k].o;return 0}
+function 조각끝(ci){var e=0;P.forEach(function(p){if(p.ci===ci)e=p.o+p.d});return e}
+
+/* ── 되돌리기 ── */
+var 뒤=[],앞=[],마지막='';
+function 기록(){var j=JSON.stringify(S);if(j===마지막)return;if(마지막){뒤.push(마지막);if(뒤.length>80)뒤.shift()}앞=[];마지막=j;단추상태()}
+function 단추상태(){$('undoBtn').disabled=!뒤.length;$('redoBtn').disabled=!앞.length}
+function 되돌리기(){if(!뒤.length)return;앞.push(마지막);마지막=뒤.pop();S=JSON.parse(마지막);새칸채움();selCap=-1;다시그림();단추상태();say('되돌렸어요')}
+function 다시하기(){if(!앞.length)return;뒤.push(마지막);마지막=앞.pop();S=JSON.parse(마지막);새칸채움();selCap=-1;다시그림();단추상태();say('다시 했어요')}
+function 바뀜(){기록();다시그림()}
+function 다시그림(){sel=cl(sel,0,Math.max(0,S.clips.length-1));조각계산();무대크기();조각줄();자름줄();판채움();찾아가기(Math.min(T,Math.max(0,TOT-0.01)));표시()}
+
+/* ── 도구 판 ── */
+function 아래높이(){document.documentElement.style.setProperty('--아래높이',$('아래').offsetHeight+'px')}
+function openTool(t){if(녹음중&&!(t==='more'&&더쪽==='rec'))녹음끝내기();지금도구=t;
+  document.querySelectorAll('.도구').forEach(function(b){b.classList.toggle('켬',b.dataset.tool===t)});
+  document.querySelectorAll('.쪽판').forEach(function(p){p.hidden=p.dataset.tool!==t});
+  $('panel').hidden=!t;if(t)$('panelTitle').textContent=이름[t];
+  if(t!=='more'&&더쪽)더쪽열기('');스티커모드();
+  $('stage').classList.toggle('그림중',t==='draw'||!!놓는스티커);$('stage').classList.toggle('확대중',t==='zoom');
+  아래높이();if(S.clips.length){무대크기();window.scrollTo(0,0)}판채움();표시()}
+document.querySelectorAll('.도구').forEach(function(b){b.addEventListener('click',function(){openTool(b.classList.contains('켬')?null:b.dataset.tool)})});
+document.querySelectorAll('.쪽들').forEach(function(g){g.addEventListener('click',function(e){
+  var b=e.target.closest('.쪽');if(!b)return;e.preventDefault();값바꿈(g.dataset.for,b.dataset.v)})});
+function 칩(for_,v){document.querySelectorAll('[data-for='+for_+'] .쪽').forEach(function(x){x.classList.toggle('켬',!!(+x.dataset.v===+x.dataset.v&&!isNaN(+x.dataset.v)?+x.dataset.v===+v:x.dataset.v===v))})}
+function 값바꿈(k,v){var c=S.clips[sel],cp=S.caps[selCap];
+  if(k==='speed'&&c){c.sp=+v;바뀜()}
+  else if(k==='frSec'){멈춤길이=+v;칩(k,v)}
+  else if(k==='drShape'){펜모양=v;칩(k,v)}
+  else if(k==='drDur'){그림때=+v;칩(k,v)}
+  else if(k==='louder'){S.louder=+v;바뀜();소리크기()}
+  else if(k==='mvol'){S.music.vol=+v;바뀜();소리크기()}
+  else if(k==='sfxK'){효과종류=v;칩(k,v);효과소리(v)}
+  else if(k==='filt'){S.filt=v;바뀜()}
+  else if(k==='capF'&&cp){cp.f=v;바뀜()}
+  else if(k==='ratio'){S.ratio=v;바뀜()}
+  else if(k==='fit'){S.fit=v;바뀜()}
+  else if(k==='trk'){S.trk=v;S.tr=v!=='none';S.clips.forEach(function(x){delete x.tk});바뀜();say(v==='none'?'조각 사이 효과를 껐어요':'조각 사이를 모두 같은 효과로 했어요','good')}
+  else if(k==='tk'&&c){if(sel===0){say('첫 조각 앞에는 넘기는 효과가 없어요. 둘째 조각부터 골라요','bad');칩('tk','');return}
+    if(v){if(!S.tr)S.trk='none';c.tk=v;S.tr=true}else delete c.tk;바뀜()}
+  else if(k==='stkK'){놓는스티커=v;칩(k,v);스티커모드();if(v)say('영상 위를 손가락으로 톡 눌러 붙여요')}
+  else if(k==='stkSz'){스티커크기=+v;칩(k,v)}
+  else if(k==='bg'&&c){if(v)c.bg=v;else delete c.bg;바뀜();if(v&&!(c.fr||[]).length)say('이 조각에 멈춤 장면이 없어요. 멈춤 도구로 먼저 멈춤을 넣어요','bad')}
+  else if(k==='z2c'&&c&&c.z2>=1){var h=1/c.z2,m=1-h;c.zx2=r2({c:0,l:-m,r:m,u:0,d:0}[v]);c.zy2=r2({c:0,l:0,r:0,u:m,d:-m}[v]);바뀜()}
+  else if(k==='cmpM'){S.cmp=S.cmp||{a:null,b:null,mode:'lr'};S.cmp.mode=v;바뀜()}}
+var 더쪽='',놓는스티커='',스티커크기=0.2,녹음중=null;
+function 스티커모드(){if(!(지금도구==='more'&&더쪽==='stk'))놓는스티커='';
+  $('stage').classList.toggle('그림중',지금도구==='draw'||!!놓는스티커)}
+function 더쪽열기(m){if(녹음중&&m!=='rec')녹음끝내기();더쪽=m;$('moreMenu').hidden=!!m;$('moreSub').hidden=!m;
+  document.querySelectorAll('.더쪽').forEach(function(d){d.hidden=d.dataset.m!==m});
+  if(m!=='stk')놓는스티커='';스티커모드();판채움()}
+function 돌리기(){var c=S.clips[sel];if(!c)return;c.rot=((c.rot||0)+90)%360;바뀜();say('시계 방향으로 '+c.rot+'도 돌아간 모양이에요','good')}
+function 뒤집기(){var c=S.clips[sel];if(!c)return;c.flip=!c.flip;바뀜();say(c.flip?'좌우를 뒤집었어요':'뒤집기를 풀었어요','good')}
+function 움확끄기(){var c=S.clips[sel];if(!c)return;c.z2=0;c.zx2=0;c.zy2=0;바뀜()}
+function 합친음악(k){멈춤();say('음악을 만드는 중이에요…');EasyEditPhone.useSynth(k)}
+function 박자자르기(){멈춤();var bpm=(S.music&&S.music.bpm)||0;if(!(bpm>0)){say('먼저 위에서 폰이 만든 음악을 하나 골라요','bad');return}
+  var beat=60/bpm,n=0;S.clips.forEach(function(c){var sec=SRC[c.s].sec,d=(c.b-c.a)/c.sp,k=Math.max(1,Math.round(d/beat)),nb=c.a+k*beat*c.sp;
+    while(nb>sec+1e-6&&k>1){k--;nb=c.a+k*beat*c.sp}if(nb<=sec+1e-6&&Math.abs(nb-c.b)>0.005){c.b=r2(nb);n++}});
+  바뀜();찾아가기(0);say(n?n+'개 조각의 길이를 박자에 맞췄어요 (한 박 '+beat.toFixed(2)+'초)':'이미 박자에 맞거나 더 맞출 수 없어요','good')}
+function 읽어보기(){var cp=S.caps[selCap]||S.caps.filter(function(c){return(c.t||'').trim()})[0];if(!cp||!(cp.t||'').trim()){say('읽을 자막이 없어요. 자막을 먼저 넣어요','bad');return}EasyEditPhone.ttsSay(cp.t)}
+function 녹음토글(){
+  if(녹음중){var r;try{r=JSON.parse(EasyEditPhone.recStop())}catch(e){r={ok:false,msg:'녹음을 마치지 못했어요'}}
+    멈춤();var 그것=녹음중;녹음중=null;$('recBtn').textContent='녹음 시작';
+    if(!r.ok){say(r.msg||'녹음이 안 됐어요','bad');return}
+    if(S.rec.length>=20){say('녹음은 20개까지예요','bad');return}
+    S.rec.push({id:그것.id,t:그것.t,sec:r2(r.sec||0),v:1});바뀜();say('녹음 '+(r.sec||0).toFixed(1)+'초를 넣었어요. 만들면 영상에 들어가요','good');return}
+  if(S.rec.length>=20){say('녹음은 20개까지예요','bad');return}
+  var id='r'+Date.now().toString(36),r2_;try{r2_=JSON.parse(EasyEditPhone.recStart(id))}catch(e){r2_={ok:false,msg:'녹음을 시작하지 못했어요'}}
+  if(!r2_.ok){say(r2_.msg||'녹음을 시작하지 못했어요','bad');return}
+  녹음막음=true;틀기();녹음막음=false;녹음중={id:id,t:r2(T)};$('recBtn').textContent='녹음 끝내기 (말하는 중)';say('영상이 나오는 동안 말해요. 끝나면 "녹음 끝내기"를 눌러요')}
+function 녹음끝내기(){if(녹음중)녹음토글()}
+function 녹음지움(i){S.rec.splice(i,1);바뀜()}
+function 스티커하나지움(){S.stk.pop();바뀜()}
+function 스티커모두지움(){S.stk=[];바뀜()}
+function 비교담기(w){멈춤();var c=S.clips[sel];if(!c)return;S.cmp=S.cmp||{a:null,b:null,mode:'lr'};
+  S.cmp[w]={s:c.s,a:c.a,b:c.b,sp:c.sp,rot:c.rot||0,flip:!!c.flip};바뀜();say((w==='a'?'A':'B')+' 에 '+(sel+1)+'번 조각을 담았어요','good')}
+function makeCmp(){var m=S.cmp;if(!m||!m.a||!m.b){say('A 와 B 를 먼저 담아요','bad');return}
+  녹음끝내기();멈춤();$('make').disabled=true;openTool(null);say('나란히 만들기 시작');글보이기();EasyEditPhone.make(JSON.stringify({cmp:m}))}
+function 배경미리보기(){var w=원본때(T),c=w&&S.clips[w.ci];if(!c||!w)return;var mode=c.bg||'blur';say('사람만 남기는 중이에요. 처음엔 조금 걸려요…');EasyEditPhone.bgPreview(JSON.stringify({s:c.s,at:r2(w.t),mode:mode}))}
+window.배경미리=function(s){var o=JSON.parse(s);if(!o.ok){say(o.msg,'bad');return}var im=$('bgImg');im.src=o.url;im.style.display='block';say('이렇게 나와요','good')};
+function 판채움(){var c=S.clips[sel];if(!c)return;
+  $('clipInfo').textContent='조각 '+S.clips.length+'개 · 고른 조각 '+(sel+1)+'번 ('+(조각끝(sel)-조각시작(sel)).toFixed(1)+'초) · 전체 '+TOT.toFixed(1)+'초';
+  칩('speed',c.sp);칩('frSec',멈춤길이);칩('louder',S.louder);칩('mvol',S.music.vol);칩('filt',S.filt);
+  $('zoomZ').value=c.z||1;$('trOn').checked=!!S.tr;$('muOn').checked=!!S.music.on;
+  $('muName').textContent=MUS?MUS.name+' ('+MUS.sec.toFixed(0)+'초)':'(아직 안 고름)';
+  /* 멈춤 목록 */
+  var h='';(c.fr||[]).forEach(function(f,i){h+='<div><span>'+mmss(f.at)+' 장면</span><em>'+f.sec+'초 멈춤</em><button onclick="멈춤지움('+i+')" aria-label="지우기">✕</button></div>'});
+  $('frList').innerHTML=h||'<p style="margin:0">'+(sel+1)+'번 조각에 멈춤이 없어요</p>';
+  /* 자막 목록 */
+  h='';S.caps.forEach(function(cp,i){h+='<div class="'+(i===selCap?'켬':'')+'" onclick="자막고름('+i+')"><span>'+(cp.t||'(빈 자막)').replace(/[<>&]/g,'')+'</span><em>'+mmss(cp.s)+'~'+mmss(cp.e)+'</em></div>'});
+  $('capList').innerHTML=h||'<p style="margin:0">자막이 없어요. "새 자막"을 눌러요</p>';
+  var cp=S.caps[selCap];$('capEdit').hidden=!cp;
+  if(cp){if(document.activeElement!==$('cap'))$('cap').value=cp.t;$('capSz').value=cp.sc;$('capBg').checked=cp.bg!==false;칩('capF',cp.f||'bold');
+    document.querySelectorAll('#capCols .색').forEach(function(x){x.classList.toggle('켬',x.dataset.c===cp.col)});
+    $('capTime').textContent=mmss(cp.s)+' 에 나와서 '+mmss(cp.e)+' 에 사라져요'}
+  /* 효과음 목록 */
+  var 이름k={ding:'딩',whoosh:'휙',clap:'짝짝',pop:'뿅',tock:'딱'};h='';
+  S.sfx.forEach(function(s,i){h+='<div><span>'+(이름k[s.k]||(PK23.sfx[s.k]||{}).n||s.k)+'</span><em>'+mmss(s.t)+'</em><button onclick="효과지움('+i+')" aria-label="지우기">✕</button></div>'});
+  $('sfxList').innerHTML=h;
+  /* 더보기 */
+  칩('ratio',S.ratio);칩('fit',S.fit);칩('trk',S.tr?S.trk:'none');칩('tk',c.tk||'');칩('stkK',놓는스티커);칩('stkSz',스티커크기);칩('bg',c.bg||'');칩('cmpM',(S.cmp&&S.cmp.mode)||'lr');
+  $('revOn').checked=!!c.rev;$('z2').value=c.z2>=1?c.z2:1;$('duckOn').checked=!!S.duck;$('ttsOn').checked=!!S.tts.on;$('dnOn').checked=!!S.denoise;
+  $('xformInfo').textContent='돌린 각도 '+(c.rot||0)+'도 · 뒤집기 '+(c.flip?'켬':'끔')+' · 거꾸로 '+(c.rev?'켬 (전체)':'끔');
+  $('stkInfo').textContent='붙인 스티커 '+S.stk.length+'개'+(놓는스티커?' · 지금 고른 모양을 영상 위에 톡 눌러 붙여요':'');
+  $('beatInfo').textContent=(S.music.bpm?'지금 음악은 1분에 '+S.music.bpm+'박 · ':'')+'폰이 만든 음악을 고르면 박자에 맞춰 자를 수 있어요';
+  $('cmpInfo').textContent='A: '+(S.cmp&&S.cmp.a?mmss(S.cmp.a.a)+'~'+mmss(S.cmp.a.b):'비었음')+' · B: '+(S.cmp&&S.cmp.b?mmss(S.cmp.b.a)+'~'+mmss(S.cmp.b.b):'비었음');
+  h='';S.rec.forEach(function(r,i){h+='<div><span>녹음 '+(i+1)+'</span><em>'+mmss(r.t)+' 에서 '+r.sec.toFixed(1)+'초</em><select onchange="녹음목소리('+i+',this.value)" aria-label="목소리">'+[['none','그대로'],['high','높게'],['low','낮게'],['robot','로봇']].map(function(q){return'<option value="'+q[0]+'"'+((r.fx||'none')===q[0]?' selected':'')+'>'+q[1]+'</option>'}).join('')+'</select><button onclick="녹음지움('+i+')" aria-label="지우기">✕</button></div>'});
+  $('recList').innerHTML=h||'<p style="margin:0">녹음이 없어요</p>'}
+['revOn','duckOn','ttsOn','dnOn'].forEach(function(id){$(id).addEventListener('change',function(){var c=S.clips[sel],on=this.checked;
+  if(id==='revOn'&&c){c.rev=on;if(on){say('거꾸로는 길이 제한 없이, 소리 없이 돼요. 이 조각의 멈춤은 쓰이지 않아요')}else delete c.rev}
+  else if(id==='duckOn')S.duck=on;else if(id==='ttsOn')S.tts={on:on};else S.denoise=on;바뀜()})});
+$('z2').addEventListener('input',function(){var c=S.clips[sel];if(!c)return;c.z2=+this.value<1.01?0:+this.value;if(c.z2>=1){var h=1/c.z2;c.zx2=r2(cl(c.zx2||0,-1+h,1-h));c.zy2=r2(cl(c.zy2||0,-1+h,1-h))}보이기(P[지금k]||P[0])});
+$('z2').addEventListener('change',function(){바뀜()});
+/* 바뀐 도구에 빨간 점 */
+function 표시(){var on={clip:S.clips.length>1,cut:S.clips.some(function(c){return c.a>0.05||c.b<SRC[c.s].sec-0.05}),speed:S.clips.some(function(c){return c.sp!==1}),
+  freeze:S.clips.some(function(c){return(c.fr||[]).length>0}),zoom:S.clips.some(function(c){return c.z>1.001}),draw:S.draws.length>0,cap:S.caps.length>0,
+  sound:S.louder!==1||S.music.on||S.sfx.length>0,look:S.filt!=='none'||S.tr,
+  more:S.ratio!=='orig'||S.fit!=='fit'||S.rec.length>0||S.stk.length>0||S.duck||S.tts.on||S.denoise||S.clips.some(function(c){return c.rev||c.rot||c.flip||c.z2>=1||c.tk||c.bg})};
+  document.querySelectorAll('.도구').forEach(function(b){b.classList.toggle('바뀜',!!on[b.dataset.tool])})}
+
+/* ── 영상 고름 ── */
+window.골라짐=function(s){var o=JSON.parse(s);
+  if(!o.ok){if(S.clips.length)say(o.msg,'bad');else{$('src').textContent=o.msg;$('src').className='bad'}return}
+  SRC[o.i]={name:o.name,sec:o.sec,w:o.w||1080,h:o.h||1920,fps:o.fps||30,strip:[]};
+  var 처음=!S.clips.length;
+  S.clips.push({s:o.i,a:0,b:r2(o.sec),sp:1,z:1,zx:0,zy:0,fr:[]});sel=S.clips.length-1;
+  $('src').className='';$('src').textContent=처음?o.name+' · '+o.sec.toFixed(1)+'초 · '+o.w+'x'+o.h:'';
+  $('empty').hidden=true;$('editor').hidden=false;
+  document.querySelectorAll('.도구').forEach(function(b){b.disabled=false});$('make').disabled=false;
+  비디오(o.i);기록();다시그림();찾아가기(조각시작(sel));
+  say(처음?'':o.name+' 을(를) 뒤에 붙였어요 ('+o.sec.toFixed(1)+'초)','good')};
+window.줄그림=function(s){var o=JSON.parse(s),a=Array.isArray(o)?o:o.a,i=Array.isArray(o)?0:o.i;if(!SRC[i])return;SRC[i].strip=a;
+  if(a[0]&&vids[i])vids[i].poster=a[0];조각줄();자름줄()};
+
+/* 영상마다 비디오 하나(조각이 바뀔 때 끊김 없게) */
+var vids=[];
+function 비디오(i){if(vids[i])return vids[i];
+  var v=document.createElement('video');v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.style.visibility='hidden';
+  var u=(EasyEditPhone.previewUrlOf&&EasyEditPhone.previewUrlOf(i))||'';if(u)v.src=u+'?n='+Date.now();
+  v.addEventListener('seeked',function(){v._기다림=false});
+  v.addEventListener('error',function(){var e=v.error;$('tlabel').textContent='미리보기를 못 열었어요 ('+(e?e.code:'?')+')'});
+  $('stage').insertBefore(v,$('drawCv'));vids[i]=v;소리크기();return v}
+var 보임=-1;
+function 보이기(p){var v=비디오(p.s);
+  if(보임!==p.s){vids.forEach(function(x,i){if(x&&i!==p.s){x.style.visibility='hidden';if(!x.paused)x.pause()}});v.style.visibility='visible';보임=p.s}
+  var c=S.clips[p.ci]||{},z=c.z||1,zx=c.zx||0,zy=c.zy||0;
+  if(c.z2>=1){var s0=조각시작(p.ci),e0=조각끝(p.ci),u=e0>s0?cl((T-s0)/(e0-s0),0,1):0;z=z+(c.z2-z)*u;zx=zx+((c.zx2||0)-zx)*u;zy=zy+((c.zy2||0)-zy)*u}
+  var fx=(zx+1)/2,fy=(1-zy)/2,rot=c.rot||0,tf=z>1.001?'scale('+z+') translate('+((0.5-fx)*100)+'%,'+((0.5-fy)*100)+'%) ':'';
+  if(rot)tf+='rotate('+rot+'deg) ';if(c.flip)tf+='scaleX(-1)';
+  var stg=$('stage');
+  if(rot===90||rot===270){v.style.inset='auto';v.style.left='50%';v.style.top='50%';v.style.width=stg.clientHeight+'px';v.style.height=stg.clientWidth+'px';tf='translate(-50%,-50%) '+tf}
+  else{v.style.inset='0';v.style.left='';v.style.top='';v.style.width='100%';v.style.height='100%'}
+  v.style.objectFit=S.fit==='crop'?'cover':'contain';
+  v.style.transform=tf;
+  v.style.filter={gray:'grayscale(1)',warm:'sepia(.18) saturate(1.1)',cool:'hue-rotate(-12deg) saturate(.95) brightness(1.02)',vivid:'saturate(1.35) contrast(1.1)',bright:'brightness(1.12)',soft:'contrast(.88) saturate(.85)'}[S.filt]||''}
+function 무대크기(){var c0=S.clips[0];if(!c0)return;var s0=SRC[c0.s]||{w:1080,h:1920},st=$('stage'),W=st.parentNode.clientWidth||340,r=s0.w/s0.h;
+  if(c0.rot===90||c0.rot===270)r=1/r;var 비={'9:16':9/16,'1:1':1,'16:9':16/9}[S.ratio];if(비)r=비;
+  var 남=window.innerHeight-document.querySelector('header').offsetHeight-$('아래').offsetHeight-$('ctrl').offsetHeight-20;
+  var H=Math.max(150,Math.min(Math.round(window.innerHeight*0.5),남));
+  var w=W,h=w/r;if(h>H){h=H;w=h*r}st.style.width=Math.round(w)+'px';st.style.height=Math.round(h)+'px';덧그림()}
+window.addEventListener('resize',function(){아래높이();if(S.clips.length)무대크기()});
+
+/* ── 시각 표시 ── */
+function mmss(t){t=Math.max(0,t||0);var m=Math.floor(t/60),s=t-m*60;return (m?m+':'+(s<10?'0':''):'')+s.toFixed(1)}
+function 시각글(){$('now').innerHTML='<b>'+mmss(T)+'</b> / '+mmss(TOT);
+  var b=document.querySelectorAll('#clips .조각'),w=원본때(T);if(w&&b[w.ci]){var e=b[w.ci],s0=조각시작(w.ci),e0=조각끝(w.ci);
+    $('cph').style.left=(e.offsetLeft+(e0>s0?(T-s0)/(e0-s0):0)*e.offsetWidth)+'px'}
+  var c=S.clips[sel];if(c&&w&&w.ci===sel&&SRC[c.s])$('ph').style.left=(w.t/SRC[c.s].sec*100)+'%'}
+
+/* ── 조각 줄 ── */
+function 조각줄(){var box=$('clips'),W=box.clientWidth||320,h='';
+  S.clips.forEach(function(c,i){var d=조각끝(i)-조각시작(i),src=SRC[c.s]||{},img=src.strip&&src.strip[0]?'background-image:url('+src.strip[0]+')':'';
+    h+='<button class="조각'+(i===sel?' 고름':'')+'" data-i="'+i+'" style="width:'+Math.max(36,Math.floor(d/Math.max(TOT,0.1)*(W-3*S.clips.length)))+'px;'+img+'"><i>'+(i+1)+(c.sp!==1?' ×'+c.sp:'')+'</i></button>'});
+  box.innerHTML=h+'<div id="cph"></div>';시각글()}
+$('clips').addEventListener('click',function(e){var b=e.target.closest('.조각');if(!b)return;var i=+b.dataset.i,r=b.getBoundingClientRect();
+  sel=i;멈춤();var s0=조각시작(i),e0=조각끝(i);조각줄();자름줄();판채움();찾아가기(s0+cl((e.clientX-r.left)/r.width,0,0.999)*(e0-s0))});
+
+/* ── 고른 조각 자르기 손잡이 ── */
+function 자름줄(){var c=S.clips[sel];if(!c)return;var src=SRC[c.s];
+  $('strip').innerHTML=(src.strip||[]).map(function(u){return'<img src="'+u+'" alt="">'}).join('');
+  $('hs').max=$('he').max=src.sec;$('hs').value=c.a;$('he').value=c.b;손잡이그림()}
+function 손잡이그림(){var c=S.clips[sel];if(!c)return;var D=SRC[c.s].sec,L=c.a/D*100,R=c.b/D*100;
+  $('dimL').style.left='0';$('dimL').style.width=L+'%';$('dimR').style.left=R+'%';$('dimR').style.right='0';
+  $('tbox').style.left=L+'%';$('tbox').style.width=(R-L)+'%';
+  $('tlabel').textContent=(sel+1)+'번 조각 · '+mmss(c.a)+' ~ '+mmss(c.b)+' · '+(c.b-c.a).toFixed(1)+'초 남김'}
+function 손잡이(who){var c=S.clips[sel];if(!c)return;var D=SRC[c.s].sec,a=+$('hs').value,b=+$('he').value;
+  if(b-a<0.3){if(who==='hs'){a=Math.max(0,b-0.3);$('hs').value=a}else{b=Math.min(D,a+0.3);$('he').value=b}}
+  c.a=r2(a);c.b=r2(b);조각계산();손잡이그림();멈춤();찾아가기(who==='hs'?조각시작(sel):Math.max(조각시작(sel),조각끝(sel)-0.05))}
+$('hs').addEventListener('input',function(){손잡이('hs')});$('he').addEventListener('input',function(){손잡이('he')});
+['hs','he'].forEach(function(id){$(id).addEventListener('change',function(){바뀜()})});
+document.querySelector('.자름').addEventListener('click',function(e){if(e.target.tagName==='INPUT')return;var c=S.clips[sel];if(!c)return;
+  var r=this.getBoundingClientRect(),t=cl((e.clientX-r.left)/r.width*SRC[c.s].sec,c.a,c.b-0.03);멈춤();찾아가기(결과때(sel,t))});
+
+/* ── 재생 엔진: 결과 영상 시각 T 로 돈다 ── */
+var 벽=0,지금k=-1;
+function 찾아가기(t){if(!P.length)return;T=cl(t,0,TOT);var k=조각찾기(T),p=P[k];지금k=k;보이기(p);var v=vids[p.s];
+  var st=p.still?p.a:p.rev?p.b-(T-p.o)*p.sp:p.a+(T-p.o)*p.sp;if(p.rev&&!v.paused)v.pause();if(Math.abs((v.currentTime||0)-st)>0.02){v._기다림=true;try{v.currentTime=st}catch(e){}}
+  덧그림();시각글()}
+function 재생모양(){$('playIco').setAttribute('d',재생중?'M7 5h4v14H7zM13 5h4v14h-4z':'M8 5v14l11-7z');$('bigPlay').style.display=재생중?'none':'grid'}
+function togglePlay(){if(재생중)멈춤();else 틀기()}
+function 틀기(){if(!P.length)return;if(T>=TOT-0.05)찾아가기(0);재생중=true;재생끝=TOT;벽=performance.now();지난T=T;음악맞춤(true);재생모양();requestAnimationFrame(틱)}
+function 멈춤(){if(!재생중)return;재생중=false;vids.forEach(function(v){if(v&&!v.paused)v.pause()});$('mu').pause();재생모양()}
+var 재생끝=0,지난T=0;
+function 틱(now){if(!재생중)return;var k=지금k,p=P[k];if(!p){멈춤();return}var v=vids[p.s];
+  if(p.still){if(!v.paused)v.pause();T+=(now-벽)/1000}
+  else if(p.rev){if(!v.paused)v.pause();T+=(now-벽)/1000;if(!v._기다림&&!v.seeking){var 원=p.b-(T-p.o)*p.sp;if(Math.abs(v.currentTime-원)>0.04){v._기다림=true;try{v.currentTime=Math.max(p.a,원)}catch(e){}}}}
+  else if(v._기다림||v.seeking){}
+  else{if(Math.abs(v.playbackRate-p.sp)>1e-3)v.playbackRate=p.sp;if(v.paused)v.play().catch(function(){});
+    T=p.o+(v.currentTime-p.a)/p.sp;if(v.currentTime>=p.b-0.02)T=p.o+p.d}
+  벽=now;
+  if(T>=Math.min(p.o+p.d,재생끝)-1e-3){
+    if(k+1>=P.length||T>=재생끝-1e-3){T=Math.min(T,재생끝);멈춤();덧그림();시각글();return}
+    v.pause();var q=P[k+1];지금k=k+1;T=q.o;보이기(q);var w=vids[q.s],qa=q.rev?q.b:q.a;if(Math.abs(w.currentTime-qa)>0.02){w._기다림=true;try{w.currentTime=qa}catch(e){}}}
+  else if((S.clips[p.ci]||{}).z2>=1)보이기(p);
+  효과때(지난T,T);지난T=T;덧그림();시각글();requestAnimationFrame(틱)}
+function 조각만보기(){찾아가기(조각시작(sel));틀기();재생끝=조각끝(sel)}
+function 한장(d){멈춤();var w=원본때(T);if(!w)return;var f=(SRC[w.p.s]||{}).fps||30;찾아가기(T+d/f/(w.p.still?1:w.p.sp))}
+$('stage').addEventListener('click',function(e){if(e.target.closest('.capOv')||지금도구==='draw'||지금도구==='zoom'||놓는스티커)return;togglePlay()});
+
+/* ── 덧그림: 자막·그림·어둡게 넘기기 (시각 T 에 맞춰) ── */
+function 덧그림(){var st=$('stage'),W=st.clientWidth,H=st.clientHeight;if(!W)return;
+  var h='';S.caps.forEach(function(c,i){if(!(T>=c.s&&T<c.e)&&!(i===selCap&&지금도구==='cap'))return;
+    h+='<div class="capOv'+(c.bg!==false?' 띠':'')+(i===selCap?' 고름':'')+'" data-i="'+i+'" style="top:'+((1-c.y)/2*100)+'%;color:'+c.col+';font-family:'+(c.f==='serif'?'serif':'inherit')+';font-weight:'+(c.f==='normal'?400:700)+'">'+(c.t||'').replace(/[<>&]/g,'')+'</div>'});
+  $('caps').innerHTML=h;
+  $('caps').querySelectorAll('.capOv').forEach(function(d){var c=S.caps[+d.dataset.i],fs=W*0.07*c.sc;d.style.fontSize=fs+'px';
+    for(var i=0;i<30&&d.scrollWidth>W*0.88&&fs>6;i++){fs*=0.92;d.style.fontSize=fs+'px'}});
+  그림다시();
+  var a=0,kd='black';if(S.tr&&S.clips.length>1){var w=원본때(T);if(w){var ci=w.ci,s0=조각시작(ci),e0=조각끝(ci),f=Math.min(0.3,(e0-s0)/2),첫=P[0].ci,끝=P[P.length-1].ci;
+    var k1=(S.clips[ci].tk||S.trk||'black'),k2=((S.clips[ci+1]||{}).tk||S.trk||'black');
+    if(ci!==첫&&T-s0<f&&k1!=='none'){a=1-(T-s0)/f;kd=k1}
+    if(ci!==끝&&e0-T<f&&k2!=='none'){var a2=1-(e0-T)/f;if(a2>a){a=a2;kd=k2}}}}
+  var fo=$('fadeOv');fo.style.background=kd==='white'?'#fff':'#000';fo.style.opacity=cl(a*((kd==='zoom'||kd==='push')?0.6:1),0,1)}
+
+/* 자막 끌어 높이 옮기기 */
+(function(){var 잡=-1;
+  $('caps').addEventListener('pointerdown',function(e){var d=e.target.closest('.capOv');if(!d)return;잡=+d.dataset.i;if(selCap!==잡){selCap=잡;판채움()}d.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation()});
+  $('caps').addEventListener('pointermove',function(e){if(잡<0)return;var r=$('stage').getBoundingClientRect(),y=cl((e.clientY-r.top)/r.height,0.05,0.95);S.caps[잡].y=r2(1-2*y);덧그림()});
+  ['pointerup','pointercancel'].forEach(function(n){$('caps').addEventListener(n,function(){if(잡>=0){잡=-1;바뀜()}})});})();
+
+/* ── 영상 조각: 나누기·지우기·옮기기 ── */
+function 나누기(){멈춤();var w=원본때(T);if(!w)return;var c=S.clips[w.ci],t=r2(w.t);
+  if(c.rev){say('거꾸로 조각은 나눌 수 없어요. 더보기에서 거꾸로를 끄고 나눠요','bad');return}
+  if(t-c.a<0.15||c.b-t<0.15){say('조각 끝에 너무 가까워요. 영상을 조금 옮겨 다시 눌러요','bad');return}
+  var c1=JSON.parse(JSON.stringify(c)),c2=JSON.parse(JSON.stringify(c));c1.b=t;c2.a=t;delete c2.tk;
+  c1.fr=(c.fr||[]).filter(function(f){return f.at<=t});c2.fr=(c.fr||[]).filter(function(f){return f.at>t});
+  S.clips.splice(w.ci,1,c1,c2);sel=w.ci+1;바뀜();찾아가기(조각시작(sel));say(mmss(T)+' 에서 둘로 나눴어요','good')}
+function 조각지움(){if(S.clips.length<2){say('마지막 조각은 지울 수 없어요','bad');return}멈춤();var s0=조각시작(sel);S.clips.splice(sel,1);sel=Math.min(sel,S.clips.length-1);바뀜();찾아가기(Math.min(s0,TOT-0.01));say('조각을 지웠어요. 잘못했으면 되돌리기를 눌러요','good')}
+function 조각옮김(d){var j=sel+d;if(j<0||j>=S.clips.length)return;var x=S.clips[sel];S.clips[sel]=S.clips[j];S.clips[j]=x;sel=j;바뀜();찾아가기(조각시작(sel))}
+function 빠르기모두(){var sp=S.clips[sel].sp;S.clips.forEach(function(c){c.sp=sp});바뀜();say('모든 조각을 같은 빠르기로 했어요','good')}
+
+/* ── 멈춤 여러 곳 ── */
+function 멈춤넣기(){멈춤();var w=원본때(T);if(!w)return;var c=S.clips[w.ci];c.fr=c.fr||[];
+  if(c.rev){say('거꾸로 조각에는 멈춤을 넣을 수 없어요','bad');return}
+  if(c.fr.length>=10){say('한 조각에 멈춤은 10곳까지예요','bad');return}
+  var at=r2(w.t);if(c.fr.some(function(f){return Math.abs(f.at-at)<0.05})){say('여기는 이미 멈춤이 있어요','bad');return}
+  c.fr.push({at:at,sec:멈춤길이});sel=w.ci;바뀜();찾아가기(결과때(w.ci,at));say(mmss(at)+' 장면에서 '+멈춤길이+'초 멈춰요','good')}
+function 멈춤지움(i){var c=S.clips[sel];c.fr.splice(i,1);바뀜()}
+
+/* ── 귀: 공 맞는 '딱' 소리 ── */
+function 귀부름(용){var c=S.clips[sel];if(!c)return;멈춤();귀용도=용;say("공 맞는 '딱' 소리를 듣는 중이에요…");
+  EasyEditPhone.findImpact(JSON.stringify({s:c.s,a:c.a,b:c.b}))}
+window.딱찾음=function(s){var o=JSON.parse(s),용=귀용도;귀용도='';
+  if(!o.ok){say(o.msg+(용==='lesson'?' 공 맞는 장면에 두고 "지금 장면을 공 맞는 순간으로"를 눌러요':''),'bad');return}
+  var ci=-1;for(var i=0;i<S.clips.length;i++){var c=S.clips[i];if(c.s===o.s&&o.at>=c.a&&o.at<=c.b){ci=i;break}}
+  if(ci<0){say('찾은 자리('+mmss(o.at)+')가 남긴 부분 밖이에요','bad');return}
+  if(용==='lesson'){레슨틀(ci,o.at);say("'딱' 소리를 "+mmss(o.at)+' 에서 찾아 레슨 틀을 넣었어요 ('+o.sec.toFixed(1)+'초 걸림)','good');return}
+  var c=S.clips[ci];c.fr=c.fr||[];if(!c.fr.some(function(f){return Math.abs(f.at-o.at)<0.05}))c.fr.push({at:o.at,sec:멈춤길이});
+  sel=ci;바뀜();찾아가기(결과때(ci,o.at));say("'딱' 소리를 "+mmss(o.at)+' 에서 찾아 '+멈춤길이+'초 멈춤을 넣었어요 ('+o.sec.toFixed(1)+'초 걸림)','good')};
+
+/* ── 확대 ── */
+$('zoomZ').addEventListener('input',function(){var c=S.clips[sel];if(!c)return;c.z=+this.value;확대맞춤(c);찾아가기(T)});
+$('zoomZ').addEventListener('change',function(){바뀜()});
+function 확대맞춤(c){var h=1/(c.z||1);c.zx=r2(cl(c.zx||0,-1+h,1-h));c.zy=r2(cl(c.zy||0,-1+h,1-h))}
+function 확대처음(){var c=S.clips[sel];c.z=1;c.zx=0;c.zy=0;바뀜()}
+(function(){var 앞자리=null;
+  $('stage').addEventListener('pointerdown',function(e){if(지금도구!=='zoom')return;var w=원본때(T);if(w&&w.ci!==sel){sel=w.ci;조각줄();자름줄();판채움()}앞자리=[e.clientX,e.clientY];$('stage').setPointerCapture(e.pointerId)});
+  $('stage').addEventListener('pointermove',function(e){if(!앞자리||지금도구!=='zoom')return;var c=S.clips[sel],r=$('stage').getBoundingClientRect(),z=c.z||1;
+    c.zx=(c.zx||0)-(e.clientX-앞자리[0])/r.width*2/z;c.zy=(c.zy||0)+(e.clientY-앞자리[1])/r.height*2/z;확대맞춤(c);앞자리=[e.clientX,e.clientY];보이기(P[지금k])});
+  ['pointerup','pointercancel'].forEach(function(n){$('stage').addEventListener(n,function(){if(앞자리){앞자리=null;바뀜()}})});})();
+
+/* ── 그리기 (보이는 때 포함) ── */
+var 그리는=null;
+document.querySelectorAll('#drCols .색').forEach(function(b){b.addEventListener('click',function(){펜색=b.dataset.c;document.querySelectorAll('#drCols .색').forEach(function(x){x.classList.toggle('켬',x===b)})})});
+function 모양그림(g,s,W,H){var x1=s.x1*W,y1=s.y1*H,x2=s.x2*W,y2=s.y2*H,w=Math.max(1,s.w*W);
+  g.strokeStyle=s.c;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();
+  if(s.t==='circle'){g.arc(x1,y1,Math.max(2,Math.hypot(x2-x1,y2-y1)),0,Math.PI*2)}
+  else{g.moveTo(x1,y1);g.lineTo(x2,y2);
+    if(s.t==='arrow'){var a=Math.atan2(y2-y1,x2-x1),L=Math.max(w*3.5,W*0.05);
+      g.moveTo(x2,y2);g.lineTo(x2-L*Math.cos(a-0.45),y2-L*Math.sin(a-0.45));g.moveTo(x2,y2);g.lineTo(x2-L*Math.cos(a+0.45),y2-L*Math.sin(a+0.45))}}
+  g.stroke()}
+function 그림다시(){var c=$('drawCv'),st=$('stage'),W=st.clientWidth,H=st.clientHeight;if(!W||!H)return;
+  if(c.width!==W||c.height!==H){c.width=W;c.height=H}var g=c.getContext('2d');g.clearRect(0,0,W,H);
+  S.draws.filter(function(d){return T>=d.s&&T<d.e}).concat(그리는?[그리는]:[]).forEach(function(s){모양그림(g,s,W,H)});
+  (S.stk||[]).filter(function(d){return T>=d.s&&T<d.e}).forEach(function(d){var x=d.x,y=d.y,a={sc:1,al:1,dx:0};
+    if(d.an)a=움직임값(d.an,(T-d.s)/0.5);
+    if(d.x2!=null&&d.y2!=null){var e2=Math.min(d.e,TOT+1);if(e2>d.s){var u=cl((T-d.s)/(e2-d.s),0,1);u=u*u*(3-2*u);x=d.x+(d.x2-d.x)*u;y=d.y+(d.y2-d.y)*u}}
+    var kq=window.V24?V24.열쇠자리(d,'stk'):null,rz=1;if(kq){x=kq.x;y=kq.y;rz=kq.sc;a={sc:a.sc,al:a.al*kq.op,dx:0}}
+    g.save();g.globalAlpha=a.al;if(kq&&kq.rot){g.translate(x*W,y*H);g.rotate(kq.rot*Math.PI/180);g.translate(-x*W,-y*H)}스티커그림(g,d.k,(x+a.dx/2)*W,y*H,d.sz*W*a.sc*rz);g.restore()})}
+/* 미리보기용 스티커(실제 영상엔 앱이 같은 모양을 다시 그려요) */
+function 스티커그림(g,k,cx,cy,sz){g.save();g.lineJoin='round';g.lineCap='round';var r=sz/2;g.lineWidth=Math.max(2,sz*0.08);
+  if(k==='ball'){g.fillStyle='#fff';g.strokeStyle='#999';g.beginPath();g.arc(cx,cy,r,0,7);g.fill();g.stroke()}
+  else if(k==='flag'){g.strokeStyle='#eee';g.beginPath();g.moveTo(cx-r*0.5,cy+r);g.lineTo(cx-r*0.5,cy-r);g.stroke();g.fillStyle='#E53935';g.beginPath();g.moveTo(cx-r*0.5,cy-r);g.lineTo(cx+r,cy-r*0.45);g.lineTo(cx-r*0.5,cy+r*0.1);g.fill()}
+  else if(k==='star'){g.fillStyle='#FFEB3B';g.beginPath();for(var i=0;i<10;i++){var a=-Math.PI/2+i*Math.PI/5,q=i%2?r*0.45:r;g.lineTo(cx+q*Math.cos(a),cy+q*Math.sin(a))}g.closePath();g.fill()}
+  else if(k==='check'){g.strokeStyle='#43A047';g.lineWidth=sz*0.16;g.beginPath();g.moveTo(cx-r*0.7,cy);g.lineTo(cx-r*0.15,cy+r*0.6);g.lineTo(cx+r*0.75,cy-r*0.6);g.stroke()}
+  else if(k==='x'){g.strokeStyle='#E53935';g.lineWidth=sz*0.16;g.beginPath();g.moveTo(cx-r*0.65,cy-r*0.65);g.lineTo(cx+r*0.65,cy+r*0.65);g.moveTo(cx+r*0.65,cy-r*0.65);g.lineTo(cx-r*0.65,cy+r*0.65);g.stroke()}
+  else if(k==='n1'||k==='n2'||k==='n3'){g.fillStyle='#1E88E5';g.beginPath();g.arc(cx,cy,r,0,7);g.fill();g.fillStyle='#fff';g.font='bold '+Math.round(sz*0.7)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(k.slice(1),cx,cy+sz*0.03)}
+  else{g.fillStyle='#fff';g.strokeStyle='#333';g.beginPath();g.rect(cx-r*1.2,cy-r*0.7,r*2.4,r*1.4);g.fill();g.stroke();g.fillStyle='#222';g.font='bold '+Math.round(sz*0.4)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('굿샷!',cx,cy)}
+  g.restore()}
+function 그림하나지움(){S.draws.pop();바뀜()}
+function 그림모두지움(){S.draws=[];바뀜()}
+(function(){var c=$('drawCv');
+  function 자리(e){var r=c.getBoundingClientRect();return[cl((e.clientX-r.left)/r.width,0,1),cl((e.clientY-r.top)/r.height,0,1)]}
+  c.addEventListener('pointerdown',function(e){var p=자리(e),W=c.getBoundingClientRect().width||1;멈춤();
+    if(놓는스티커){if(S.stk.length>=20){say('스티커는 20개까지예요','bad');return}
+      S.stk.push({k:놓는스티커,x:r2(p[0]),y:r2(p[1]),sz:스티커크기,s:그림때?r2(T):0,e:그림때?r2(Math.min(TOT,T+그림때)):r2(TOT+600)});바뀜();e.preventDefault();return}
+    그리는={t:펜모양,c:펜색,w:+$('drW').value/W,x1:p[0],y1:p[1],x2:p[0],y2:p[1]};c.setPointerCapture(e.pointerId);e.preventDefault()});
+  c.addEventListener('pointermove',function(e){if(!그리는)return;var p=자리(e);그리는.x2=p[0];그리는.y2=p[1];그림다시()});
+  ['pointerup','pointercancel'].forEach(function(n){c.addEventListener(n,function(){if(!그리는)return;
+    var s=그리는;그리는=null;if(Math.hypot(s.x2-s.x1,s.y2-s.y1)>0.01){s.s=그림때?r2(T):0;s.e=그림때?r2(Math.min(TOT,T+그림때)):r2(TOT+600);if(s.e-s.s<0.2)s.e=r2(s.s+0.2);S.draws.push(s);바뀜()}else 그림다시()})});})();
+
+/* ── 자막 여러 개 ── */
+var 자막꼴={y:-0.72,sc:1,col:'#FFFFFF',bg:true,f:'bold'};
+try{var 저장꼴=JSON.parse(localStorage.getItem('pickycut_capstyle')||'null');if(저장꼴)자막꼴=저장꼴}catch(e){}
+function 새자막(t,s,e){return{t:t,s:r2(s),e:r2(e),y:자막꼴.y,sc:자막꼴.sc,col:자막꼴.col,bg:자막꼴.bg,f:자막꼴.f}}
+function 자막더함(){멈춤();var e=Math.min(TOT,T+3);if(e-T<0.3)T=Math.max(0,TOT-3);S.caps.push(새자막('',T,Math.min(TOT,T+3)));selCap=S.caps.length-1;바뀜();$('cap').value='';$('cap').focus()}
+function 자막지움(){if(selCap<0)return;S.caps.splice(selCap,1);selCap=-1;바뀜()}
+function 자막고름(i){selCap=i;멈춤();판채움();찾아가기(S.caps[i].s+0.01)}
+function 자막때(k){var cp=S.caps[selCap];if(!cp)return;멈춤();cp[k]=r2(T);if(cp.e-cp.s<0.3){if(k==='s')cp.e=r2(Math.min(TOT+600,cp.s+2));else cp.s=r2(Math.max(0,cp.e-2))}바뀜()}
+$('cap').addEventListener('input',function(){var cp=S.caps[selCap];if(!cp)return;cp.t=this.value.slice(0,60);덧그림()});
+$('cap').addEventListener('change',function(){바뀜()});
+$('capSz').addEventListener('input',function(){var cp=S.caps[selCap];if(!cp)return;cp.sc=+this.value;덧그림()});
+$('capSz').addEventListener('change',function(){바뀜()});
+$('capBg').addEventListener('change',function(){var cp=S.caps[selCap];if(!cp)return;cp.bg=this.checked;바뀜()});
+document.querySelectorAll('#capCols .색').forEach(function(b){b.addEventListener('click',function(){var cp=S.caps[selCap];if(!cp)return;cp.col=b.dataset.c;바뀜()})});
+window.말받음=function(t){t=t.slice(0,60);var cp=S.caps[selCap];if(cp)cp.t=t;else{S.caps.push(새자막(t,T,Math.min(TOT,T+3)));selCap=S.caps.length-1}바뀜();say('자막 글을 넣었어요: '+t,'good')};
+window.말못받음=function(t){say(t,'bad')};
+function 자동자막부름(){if(!S.clips.length)return;멈춤();say('영상 속 말을 듣는 중이에요. 조금 걸려요…');EasyEditPhone.autoCaption(JSON.stringify({clips:S.clips}))}
+window.자동자막=function(s){var o=JSON.parse(s);if(!o.ok){say(o.msg,'bad');return}
+  o.items.forEach(function(it){S.caps.push(새자막(it.t,it.s,Math.max(it.e,it.s+0.8)))});selCap=-1;바뀜();
+  say('말 '+o.items.length+'줄을 자막으로 넣었어요 ('+o.engine+', '+o.sec.toFixed(0)+'초 걸림). 틀린 글은 눌러서 고쳐요','good')};
+window.진행글=function(t){say(t)};
+
+/* ── 소리: 원래 소리·노래·효과음 ── */
+function 소리크기(){vids.forEach(function(v){if(!v)return;v.muted=S.louder<=0;v.volume=cl(S.louder,0,1)});$('mu').volume=cl(S.music.vol,0,1)}
+$('muOn').addEventListener('change',function(){if(this.checked&&!MUS){this.checked=false;say('먼저 "폰에 있는 노래 고르기"로 노래를 골라요','bad');return}S.music.on=this.checked;바뀜();음악맞춤(재생중)});
+window.음악골라짐=function(s){var o=JSON.parse(s);if(!o.ok){say(o.msg,'bad');return}
+  MUS={name:o.name,sec:o.sec};var u=(EasyEditPhone.musicUrl&&EasyEditPhone.musicUrl())||'';if(u)$('mu').src=u+(o.kind?'?n='+Date.now():'');S.music.on=true;S.music.kind=o.kind||'';S.music.bpm=o.bpm||0;바뀜();say('노래를 깔았어요: '+o.name,'good')};
+function 음악맞춤(틀){var m=$('mu');if(!틀||!S.music.on||!MUS){m.pause();return}try{m.currentTime=T%Math.max(1,MUS.sec)}catch(e){}소리크기();m.play().catch(function(){})}
+function 효과넣기(){멈춤();if(S.sfx.length>=60){say('효과음은 60개까지예요','bad');return}S.sfx.push({t:r2(T),k:효과종류});S.sfx.sort(function(a,b){return a.t-b.t});바뀜();효과소리(효과종류)}
+function 효과지움(i){S.sfx.splice(i,1);바뀜()}
+function 효과때(a,b){if(b<=a||b-a>0.5)return;S.sfx.forEach(function(s){if(s.t>a&&s.t<=b)효과소리(s.k)})}
+var AC=null;
+function 효과소리(k){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();var t=AC.currentTime,sr=AC.sampleRate;
+  if(k==='ding'||k==='pop'){var o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
+    if(k==='ding'){o.frequency.value=1318.5;g.gain.setValueAtTime(0.35,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.9);o.start(t);o.stop(t+0.9)}
+    else{o.frequency.setValueAtTime(500,t);o.frequency.linearRampToValueAtTime(3000,t+0.18);g.gain.setValueAtTime(0.3,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.18);o.start(t);o.stop(t+0.2)}return}
+  var len={whoosh:0.45,clap:0.25,tock:0.12}[k]||0.2,n=Math.floor(sr*len),buf=AC.createBuffer(1,n,sr),d=buf.getChannelData(0),lp=0;
+  for(var i=0;i<n;i++){var x=i/n,r=Math.random()*2-1,tt=i/sr;
+    if(k==='whoosh'){lp+=(0.05+0.25*x)*(r-lp);d[i]=lp*Math.pow(Math.sin(Math.PI*x),2)*2.5}
+    else if(k==='clap'){d[i]=r*(Math.exp(-tt*120)+(tt>0.012?Math.exp(-(tt-0.012)*120):0)+(tt>0.024?Math.exp(-(tt-0.024)*18):0))*0.35}
+    else d[i]=(Math.sin(2*Math.PI*1800*tt)*0.5+r*0.5)*Math.exp(-tt*60)*0.8}
+  var s=AC.createBufferSource();s.buffer=buf;s.connect(AC.destination);s.start(t)}catch(e){}}
+
+/* ── 꾸미기 ── */
+$('trOn').addEventListener('change',function(){S.tr=this.checked;if(S.tr&&S.trk==='none')S.trk='black';바뀜()});
+
+/* ── 틀 ── */
+function 레슨틀(ci,at){var c=S.clips[ci],x1=r2(Math.max(c.a,at-1)),x2=r2(Math.min(c.b,at+1)),새=[];
+  function 복사(a,b,sp,fr){var n=JSON.parse(JSON.stringify(c));n.a=a;n.b=b;n.sp=sp;n.fr=fr;return n}
+  var 옛fr=c.fr||[];
+  if(x1-c.a>=0.15)새.push(복사(c.a,x1,c.sp,옛fr.filter(function(f){return f.at<x1})));
+  새.push(복사(x1,x2,0.5,[{at:r2(at),sec:2}]));
+  if(c.b-x2>=0.15)새.push(복사(x2,c.b,c.sp,옛fr.filter(function(f){return f.at>x2})));
+  S.clips.splice.apply(S.clips,[ci,1].concat(새));sel=ci+(x1-c.a>=0.15?1:0);조각계산();
+  var o=0;P.forEach(function(p){if(p.ci===sel&&p.still)o=p.o});
+  S.caps.push({t:'임팩트 순간',s:r2(o),e:r2(o+2),y:0.72,sc:1,col:'#FFEB3B',bg:true,f:'bold'});
+  바뀜();찾아가기(Math.max(0,o-0.5))}
+function 틀(k){if(!S.clips.length)return;멈춤();
+  if(k==='lesson'){귀부름('lesson');return}
+  if(k==='lessonHere'){var w=원본때(T);if(!w)return;레슨틀(w.ci,r2(w.t));say('지금 장면('+mmss(w.t)+')을 공 맞는 순간으로 레슨 틀을 넣었어요','good');return}
+  if(k==='slow'){S.clips.forEach(function(c){c.sp=0.5});조각계산();S.caps.push({t:'느린 스윙',s:0,e:r2(TOT),y:0.75,sc:1,col:'#FFFFFF',bg:true,f:'bold'});바뀜();say('전체를 느리게 하고 위에 자막을 넣었어요','good');return}
+  if(k==='clean'){S.filt='bright';S.tr=true;if(S.trk==='none')S.trk='black';바뀜();say('밝게 하고 조각 사이를 어둡게 넘기게 했어요'+(MUS?'':'. 노래는 소리 도구에서 골라요'),'good')}}
+function 내틀저장(){var cp=S.caps[selCap]||S.caps[S.caps.length-1];
+  var 틀값={filt:S.filt,tr:S.tr,louder:S.louder,music:{on:S.music.on,vol:S.music.vol}};
+  if(cp){자막꼴={y:cp.y,sc:cp.sc,col:cp.col,bg:cp.bg!==false,f:cp.f||'bold'};localStorage.setItem('pickycut_capstyle',JSON.stringify(자막꼴))}
+  localStorage.setItem('pickycut_my',JSON.stringify(틀값));say('지금 꾸밈(색·넘기기·소리'+(cp?'·자막 모양':'')+')을 내 틀로 저장했어요','good')}
+function 내틀쓰기(){var j=localStorage.getItem('pickycut_my');if(!j){say('저장한 내 틀이 없어요. 먼저 "지금 꾸밈을 내 틀로"를 눌러요','bad');return}
+  var o=JSON.parse(j);S.filt=o.filt;S.tr=o.tr;if(S.tr&&S.trk==='none')S.trk='black';S.louder=o.louder;S.music.vol=o.music.vol;S.music.on=o.music.on&&!!MUS;바뀜();say('내 틀을 썼어요','good')}
+
+/* ── 만들기 ── */
+window.진행=function(p){$('bar').style.display='block';$('bar').value=+p;say('만드는 중 '+p+'%')};
+window.다됨=function(s){var o=JSON.parse(s);$('make').disabled=false;$('bar').style.display='none';openTool(null);say(o.msg,o.ok?'good':'bad');글보이기()};
+function make(){if(!S.clips.length)return;녹음끝내기();조각계산();if(TOT<0.2){say('남기는 부분이 너무 짧아요','bad');return}
+  var o=JSON.parse(JSON.stringify(S));delete o.cmp;if(!o.pip||o.pip.s==null)delete o.pip;if(!o.stab)delete o.stab;if(o.pip&&o.pip.vol==null)o.pip.vol=1;
+  if(!o.layers||!o.layers.length)delete o.layers;else o.layers.forEach(function(L){if(L.k==='card'){L.s=L.s||0}});
+  if(!o.color||!Object.keys(o.color).some(function(k){return +o.color[k]!==0}))delete o.color;if(!(+o.vig>0))delete o.vig;if(!o.mask)delete o.mask;if(!o.mask)delete o.maskdim;
+  o.clips.forEach(function(c){if(!c.card)return;c.s=c.s||0;if(!c.sub)delete c.sub});
+  o.caps=o.caps.filter(function(c){return(c.t||'').trim()});
+  o.draws.forEach(function(d){d.e=Math.min(d.e,TOT+1)});o.stk=(o.stk||[]).slice(0,20);o.stk.forEach(function(d){d.e=Math.min(d.e,TOT+1)});
+  멈춤();$('make').disabled=true;openTool(null);say('만들기 시작 (결과 '+TOT.toFixed(1)+'초)');글보이기();EasyEditPhone.make(JSON.stringify(o))}
+function 글보이기(){try{$('msg').scrollIntoView({block:'center'})}catch(e){}}
+
+/* ══════ v2.3: 표(PK23)로 만든 것들 — 만들기(자바)와 같은 표를 쓴다 ══════ */
+(function(){
+  function 단추(box,v,n){if(!box||box.querySelector('[data-v="'+v+'"]'))return;var b=document.createElement('button');b.className='쪽';b.dataset.v=v;b.textContent=n;box.appendChild(b)}
+  function 채우기(for_,tab,첫){var box=document.querySelector('[data-for='+for_+']');if(!box)return;if(첫)단추(box,첫[0],첫[1]);Object.keys(tab).forEach(function(k){if(k==='none'&&!첫)return;단추(box,k,tab[k].n||k)})}
+  채우기('sfxK',PK23.sfx);채우기('filt',PK23.filters);채우기('trk',PK23.tr);채우기('tk',PK23.tr);
+  채우기('stkK',PK23.stk);채우기('capS',PK23.capst);
+  var mm=$('musMore');if(mm)Object.keys(PK23.music).forEach(function(k){var d=PK23.music[k],b=document.createElement('button');b.className='작은단추';
+    b.textContent=d.n+' (1분에 '+d.bpm+'박)';b.onclick=function(){합친음악(k)};mm.appendChild(b)});
+})();
+var _sc23=새칸채움;새칸채움=function(){_sc23();S.qual=S.qual||'orig';S.fps=S.fps||0;S.ovfx=S.ovfx||'none'};새칸채움();
+var _vb23=값바꿈;
+값바꿈=function(k,v){var cp=S.caps[selCap];
+  if(k==='capS'){if(!cp){say('먼저 자막을 하나 골라요','bad');return}if(v)cp.cs=v;else delete cp.cs;바뀜()}
+  else if(k==='qual'){S.qual=v;var mx=0;SRC.forEach(function(x){if(x)mx=Math.max(mx,x.w||0,x.h||0)});
+    바뀜();if(v==='4k'&&mx<3000)say('원본이 4K 만큼 크지 않아서 1080 으로 만들어져요','bad');else say('화질을 정했어요','good')}
+  else if(k==='fps'){S.fps=+v;바뀜()}
+  else if(k==='ovfx'){S.ovfx=v;바뀜()}
+  else _vb23(k,v)};
+var _pc23=판채움;판채움=function(){_pc23();if(!S.clips[sel])return;칩('qual',S.qual);칩('fps',S.fps);칩('ovfx',S.ovfx);var cp=S.caps[selCap];if(cp)칩('capS',cp.cs||'')};
+var _pi23=표시;표시=function(){_pi23();var m=document.querySelector('.도구[data-tool=more]');
+  if(m&&(S.qual!=='orig'||S.fps||S.ovfx!=='none'||S.rec.some(function(r){return r.fx&&r.fx!=='none'})))m.classList.add('바뀜')};
+function 녹음목소리(i,v){if(!S.rec[i])return;if(v==='none')delete S.rec[i].fx;else S.rec[i].fx=v;바뀜()}
+
+/* 미리보기: 색(필터) — 표 그대로 */
+function 필터css(k){var f=PK23.filters[k];if(!f)return null;
+  return'saturate('+r2(1+f.sat/100)+') contrast('+r2(1+f.con)+') brightness('+r2(1+f.bri)+')'+(f.hue?' hue-rotate('+f.hue+'deg)':'')+(f.sep?' sepia('+f.sep+')':'')+(f.gray?' grayscale('+f.gray+')':'')}
+var _bi23=보이기;
+보이기=function(p){_bi23(p);var v=vids[p.s],c=필터css(S.filt);if(v&&c)v.style.filter=c};
+
+/* 미리보기: 조각 사이 넘기는 효과(표의 모든 종류) */
+var 색전환={black:'#000',white:'#fff',flash:'#fff'};
+function 전환값(){var r={k:'none',g:0,입:true};if(!(S.tr&&S.clips.length>1))return r;var w=원본때(T);if(!w)return r;
+  var ci=w.ci,s0=조각시작(ci),e0=조각끝(ci),첫=P[0].ci,끝=P[P.length-1].ci;
+  var k1=(S.clips[ci].tk||S.trk||'black'),k2=((S.clips[ci+1]||{}).tk||S.trk||'black');
+  function 길이(k){return Math.min(((PK23.tr[k]||{}).d)||0.3,(e0-s0)/2)}
+  if(ci!==첫&&k1!=='none'&&!S.clips[ci].sub){var f1=길이(k1);if(f1>0&&T-s0<f1){r={k:k1,g:1-(T-s0)/f1,입:true}}}
+  if(ci!==끝&&k2!=='none'&&!(S.clips[ci+1]||{}).sub){var f2=길이(k2);if(f2>0&&e0-T<f2){var g2=1-(e0-T)/f2;if(g2>r.g)r={k:k2,g:g2,입:false}}}
+  return r}
+var _dg23=덧그림;
+덧그림=function(){_dg23();var v=vids[보임],t=전환값(),fo=$('fadeOv'),k=t.k,g=cl(t.g,0,1),입=t.입;
+  var sx=0,sy=0,sc=1,rot=0;
+  if(k==='zoom')sc=1+0.5*g;else if(k==='fastZoom')sc=1+1.2*g;else if(k==='zoomOut')sc=1-0.5*g;else if(k==='grow')sc=1-0.85*g;
+  else if(k==='squeeze')sy=0;else if(k==='spin'){rot=-(입?1:-1)*90*g;sc=1-0.4*g}
+  else if(k==='push')sx=(입?1:-1)*g*100;else if(k==='pushR')sx=(입?-1:1)*g*100;
+  else if(k==='pushU')sy=(입?1:-1)*g*100;else if(k==='pushD')sy=(입?-1:1)*g*100;
+  if(v){v.style.translate=(sx||sy)?sx+'% '+sy+'%':'';v.style.rotate=rot?rot+'deg':'';
+    var scx=1,scy=1;if(k==='squeeze'){scy=Math.max(0.04,1-0.96*g)}else{scx=scy=sc}
+    v.style.scale=(scx!==1||scy!==1)?scx+' '+scy:''}
+  fo.style.background=색전환[k]||'#000';
+  fo.style.opacity=색전환[k]?g:((k==='zoom'||k==='push')?0.6*g:0)};
+
+/* 미리보기: 효과음(표 그대로) */
+var _es23=효과소리;
+효과소리=function(k){var d=PK23.sfx[k];if(!d)return _es23(k);
+  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();var sr=AC.sampleRate,n=Math.floor(sr*d.dur),buf=AC.createBuffer(1,n,sr),o=buf.getChannelData(0),ph=0,lp=0,
+    att=Math.max(0.0005,d.att||0.003);
+    function gauss(){return Math.sqrt(-2*Math.log(Math.random()+1e-12))*Math.cos(2*Math.PI*Math.random())}
+    for(var i=0;i<n;i++){var t=i/sr,x=i/n,env=Math.min(1,t/att)*Math.exp(-t*d.dec)*(d.am>0?0.6+0.4*Math.sin(2*Math.PI*d.am*t):1),f=d.f0+(d.f1-d.f0)*x,sv;
+      if(d.w===1){var a=Math.max(0.02,Math.min(0.98,f));lp+=a*(gauss()-lp);sv=lp/Math.sqrt(a/(2-a))*0.45}
+      else{ph+=2*Math.PI*f/sr;var sn=Math.sin(ph);sv=d.w===2?(sn>=0?0.5:-0.5):d.w===3?2/Math.PI*Math.asin(sn):sn;if(d.h2>0)sv+=d.h2*Math.sin(2*ph);if(d.nz>0)sv+=d.nz*gauss()}
+      o[i]=sv*env*0.7}
+    var src=AC.createBufferSource();src.buffer=buf;src.connect(AC.destination);src.start(AC.currentTime)}catch(e){}};
+
+/* 미리보기: 스티커(표 그대로, 앱이 영상에 그리는 것과 같은 말) */
+var _sg23=스티커그림;
+스티커그림=function(g,k,cx,cy,sz){var d=PK23.stk[k];if(!d)return _sg23(g,k,cx,cy,sz);var r=sz/2;g.save();g.lineJoin='round';g.lineCap='round';
+  d.o.split(';').forEach(function(op){var a=op.trim().split(' ');if(a.length<2)return;function n(i){return parseFloat(a[i])}
+    if(a[0]==='l'){g.strokeStyle=a[2];g.lineWidth=n(1)*r;g.beginPath();g.moveTo(cx+n(3)*r,cy+n(4)*r);g.lineTo(cx+n(5)*r,cy+n(6)*r);g.stroke()}
+    else if(a[0]==='p'){g.beginPath();for(var i=4;i+1<a.length;i+=2){var x=cx+n(i)*r,y=cy+n(i+1)*r;if(i===4)g.moveTo(x,y);else g.lineTo(x,y)}g.closePath();
+      if(a[1]!=='-'){g.fillStyle=a[1];g.fill()}if(a[2]!=='-'&&n(3)>0){g.strokeStyle=a[2];g.lineWidth=n(3)*r;g.stroke()}}
+    else if(a[0]==='c'){g.beginPath();g.arc(cx+n(1)*r,cy+n(2)*r,n(3)*r,0,Math.PI*2);if(a[4]!=='-'){g.fillStyle=a[4];g.fill()}if(a[5]!=='-'&&n(6)>0){g.strokeStyle=a[5];g.lineWidth=n(6)*r;g.stroke()}}
+    else if(a[0]==='r'){var w=n(3)*r,h=n(4)*r,x0=cx+n(1)*r-w/2,y0=cy+n(2)*r-h/2,q=h*0.22;g.beginPath();g.moveTo(x0+q,y0);g.arcTo(x0+w,y0,x0+w,y0+h,q);g.arcTo(x0+w,y0+h,x0,y0+h,q);g.arcTo(x0,y0+h,x0,y0,q);g.arcTo(x0,y0,x0+w,y0,q);g.closePath();
+      if(a[5]!=='-'){g.fillStyle=a[5];g.fill()}if(a[6]!=='-'&&n(7)>0){g.strokeStyle=a[6];g.lineWidth=n(7)*r;g.stroke()}}
+    else if(a[0]==='t'){var tx=a.slice(4).join(' '),ts=n(1)*r*2;g.fillStyle=a[2];g.textAlign='center';g.textBaseline='middle';g.font='bold '+ts+'px sans-serif';
+      var wd=g.measureText(tx).width,wm=r*1.8;if(wd>wm){ts*=wm/wd;g.font='bold '+ts+'px sans-serif'}g.fillText(tx,cx,cy+n(3)*r)}});
+  g.restore()};
+
+/* 미리보기: 자막 모양 */
+var _dm23=덧그림;
+덧그림=function(){_dm23();document.querySelectorAll('#caps .capOv').forEach(function(d){var c=S.caps[+d.dataset.i],st=c&&c.cs&&PK23.capst[c.cs];if(!st)return;
+  d.style.color=st.col;d.style.background=st.band?st.band:'transparent';d.style.webkitTextStroke=st.sw>0?(st.sw*parseFloat(d.style.fontSize||14)*0.5)+'px '+st.sc:'';
+  d.style.textShadow=st.sh?(st.shd*parseFloat(d.style.fontSize||14))+'px '+(st.shd*parseFloat(d.style.fontSize||14))+'px 0 '+st.sh:'none';
+  if(st.band)d.style.opacity=1})};
+
+/* 자막 다듬기: 문장 끝에서 나누고 긴 줄은 띄어쓰기에서 자른다 */
+function 줄자르기(t,max){var out=[],q=t.trim();while(q.length>max){var cut=q.lastIndexOf(' ',max);if(cut<max*0.4)cut=q.indexOf(' ',max*0.6);if(cut<=0||cut>max+6)cut=max;out.push(q.slice(0,cut).trim());q=q.slice(cut).trim()}if(q)out.push(q);return out}
+function 문장나누기(t){var res=[],cur='';for(var i=0;i<t.length;i++){cur+=t[i];if('.!?。！？'.indexOf(t[i])>=0&&(i+1>=t.length||t[i+1]===' ')){res.push(cur.trim());cur=''}}if(cur.trim())res.push(cur.trim());
+  var out=[];res.forEach(function(x){줄자르기(x,18).forEach(function(y){out.push(y)})});return out}
+function 자막다듬기(조용){var 새=[],n=0;S.caps.forEach(function(c){var t=(c.t||'').trim();if(!t){새.push(c);return}var ps=문장나누기(t);
+  if(ps.length<2){새.push(c);return}n++;var tot=ps.reduce(function(a,p){return a+p.length},0),at=c.s,len=c.e-c.s;
+  ps.forEach(function(p,i){var d=len*p.length/tot,x=JSON.parse(JSON.stringify(c));x.t=p.slice(0,60);x.s=r2(at);x.e=r2(i===ps.length-1?c.e:at+d);at+=d;새.push(x)})});
+  if(!n){if(!조용)say('나눌 긴 자막이 없어요','good');return 0}S.caps=새;selCap=-1;바뀜();if(!조용)say(n+'개 자막을 문장 끝에서 나누고 긴 줄을 줄였어요','good');return n}
+var _ac23=window.자동자막;
+window.자동자막=function(s){_ac23(s);var o;try{o=JSON.parse(s)}catch(e){return}if(o&&o.ok){var n=자막다듬기(true);if(n)say('자막 '+o.items.length+'줄을 넣고, 긴 '+n+'개는 문장 끝에서 나눴어요','good')}};
+
+/* 조용한 곳 빼기 · 공 맞는 곳 모으기 (찾기는 폰이, 자르기는 여기서) */
+var 찾는조각=null;
+function 조각바꿔넣기(c,조각들){var ci=S.clips.indexOf(c);if(ci<0)return false;
+  var 새=조각들.map(function(g,i){var n=JSON.parse(JSON.stringify(c));n.a=r2(g[0]);n.b=r2(g[1]);n.fr=(c.fr||[]).filter(function(f){return f.at>=g[0]&&f.at<=g[1]});if(i>0)delete n.tk;return n});
+  S.clips.splice.apply(S.clips,[ci,1].concat(새));sel=ci;바뀜();찾아가기(조각시작(sel));return true}
+function 조용부름(){var c=S.clips[sel];if(!c)return;if(!EasyEditPhone.findQuiet){say('이 앱 판에서는 안 돼요','bad');return}
+  if(c.rev){say('거꾸로 조각은 안 돼요','bad');return}멈춤();찾는조각=c;say('조용한 곳을 찾는 중이에요…');EasyEditPhone.findQuiet(JSON.stringify({s:c.s,a:c.a,b:c.b,min:0.8}))}
+window.조용찾음=function(s){var o=JSON.parse(s),c=찾는조각;찾는조각=null;if(!o.ok){say(o.msg,'bad');return}
+  if(!c||S.clips.indexOf(c)<0){say('조각이 바뀌어서 다시 눌러요','bad');return}
+  var m=0.15,빼=[];(o.runs||[]).forEach(function(r){var a=Math.max(c.a,r[0]+m),b=Math.min(c.b,r[1]-m);if(b-a>=0.2)빼.push([a,b])});
+  빼.sort(function(x,y){return x[0]-y[0]});if(!빼.length){say('뺄 만큼 긴 조용한 곳이 없어요','good');return}
+  var 남=[],cur=c.a;빼.forEach(function(r){if(r[0]-cur>=0.15)남.push([cur,r[0]]);cur=Math.max(cur,r[1])});if(c.b-cur>=0.15)남.push([cur,c.b]);
+  if(!남.length){say('전부 조용해서 뺄 수 없어요','bad');return}
+  var 뺀=빼.reduce(function(a,r){return a+r[1]-r[0]},0);
+  if(조각바꿔넣기(c,남))say('조용한 '+빼.length+'곳('+뺀.toFixed(1)+'초)을 뺐어요. 잘못했으면 되돌리기를 눌러요','good')};
+function 하이라이트부름(){var c=S.clips[sel];if(!c)return;if(!EasyEditPhone.findHits){say('이 앱 판에서는 안 돼요','bad');return}
+  if(c.rev){say('거꾸로 조각은 안 돼요','bad');return}멈춤();찾는조각=c;say("공 맞는 곳을 찾는 중이에요…");EasyEditPhone.findHits(JSON.stringify({s:c.s,a:c.a,b:c.b}))}
+window.하이라이트찾음=function(s){var o=JSON.parse(s),c=찾는조각;찾는조각=null;if(!o.ok){say(o.msg,'bad');return}
+  if(!c||S.clips.indexOf(c)<0){say('조각이 바뀌어서 다시 눌러요','bad');return}
+  var w=[];(o.hits||[]).forEach(function(h){var a=Math.max(c.a,h-1.5),b=Math.min(c.b,h+2.5);if(b-a>=0.3)w.push([a,b])});
+  w.sort(function(x,y){return x[0]-y[0]});var 합=[];w.forEach(function(g){var l=합[합.length-1];if(l&&g[0]<=l[1]+0.05)l[1]=Math.max(l[1],g[1]);else 합.push([g[0],g[1]])});
+  if(!합.length){say('모을 곳이 없어요','bad');return}
+  if(조각바꿔넣기(c,합))say('공 맞는 '+(o.hits||[]).length+'곳 앞뒤만 남겼어요 ('+합.length+'조각). 잘못했으면 되돌리기를 눌러요','good')};
+function 소리빼내기(){if(!EasyEditPhone.pickMusicFromVideo){say('이 앱 판에서는 안 돼요','bad');return}EasyEditPhone.pickMusicFromVideo()}
+
+/* 틀 더 많이 (한 번 눌러 바로 넣기) */
+function 글넣기(t,s,e,y,cs,sc){S.caps.push({t:t,s:r2(s),e:r2(Math.max(e,s+0.5)),y:y,sc:sc||1,col:'#FFFFFF',bg:true,f:'bold',cs:cs})}
+function 꾸밈(filt,trk){S.filt=filt;S.tr=trk!=='none';S.trk=trk;S.clips.forEach(function(c){delete c.tk})}
+var 틀목록=[
+ {k:'hook',n:'레슨 완성: 첫 글자+멈춤+동그라미+느리게+끝 글자',f:function(){var w=원본때(T);if(!w)return;레슨틀(w.ci,r2(w.t));
+    var st=null;P.forEach(function(p){if(p.still&&p.ci===sel&&!st)st=p});
+    글넣기('이것만 기억해요',0,Math.min(2,TOT),0.7,'yellow');
+    if(st)S.draws.push({t:'circle',c:'#E53935',w:0.012,x1:0.5,y1:0.5,x2:0.62,y2:0.5,s:r2(st.o),e:r2(st.o+st.d)});
+    글넣기('오늘도 굿샷!',Math.max(0,TOT-2),TOT,0.7,'gold');바뀜();say('첫 글자·멈춤·동그라미·느리게·끝 글자를 넣었어요','good')}},
+ {k:'cine',n:'영화처럼: 진한 색+검게 넘기기+띠 자막',f:function(){꾸밈('cine','black');글넣기('오늘의 스윙',0,Math.min(2.5,TOT),0.72,'bandB');바뀜()}},
+ {k:'golden',n:'황금빛 아침: 황금색+하얗게 넘기기+아침 음악',f:function(){꾸밈('golden','white');글넣기('골프장의 아침',0,Math.min(2.5,TOT),0.72,'gold');바뀜();합친음악('morning')}},
+ {k:'pop',n:'톡톡 튀게: 진한 색+빠른 확대+밝은 음악',f:function(){꾸밈('pop','fastZoom');글넣기('굿샷!',0,Math.min(2,TOT),0.7,'yellow');바뀜();합친음악('bright')}},
+ {k:'calm',n:'편안하게: 맑은 색+줄어들며 넘기기+편안한 음악',f:function(){꾸밈('sunny','zoomOut');글넣기('편안한 스윙',0,Math.min(2.5,TOT),0.72,'sky');바뀜();합친음악('chill')}},
+ {k:'night',n:'감동: 밤 느낌+검게 넘기기+감동 음악',f:function(){꾸밈('night','black');글넣기('잊지 못할 순간',0,Math.min(2.5,TOT),0.72,'shadow');바뀜();합친음악('moving')}},
+ {k:'retro',n:'추억: 옛날 사진 색+하얗게 넘기기+금색 자막',f:function(){꾸밈('sepia','white');글넣기('추억의 스윙',0,Math.min(2.5,TOT),0.72,'gold');바뀜()}},
+ {k:'title',n:'제목과 끝인사: 처음 큰 제목+끝 인사',f:function(){글넣기('오늘의 레슨',0,Math.min(2.5,TOT),0.0,'gold',1.4);글넣기('다음에 또 만나요',Math.max(0,TOT-2),TOT,0.7,'shadow');바뀜()}},
+ {k:'slowend',n:'끝만 천천히: 마지막 1.5초 느리게+빨강 자막',f:function(){var ci=S.clips.length-1,c=S.clips[ci];if(!c||c.rev||c.b-c.a<2.5){say('마지막 조각이 2.5초는 넘어야 해요','bad');return}
+    var x=r2(c.b-1.5),n=JSON.parse(JSON.stringify(c));n.a=x;n.fr=(c.fr||[]).filter(function(f){return f.at>=x});n.sp=0.4;delete n.tk;c.b=x;c.fr=(c.fr||[]).filter(function(f){return f.at<x});
+    S.clips.push(n);sel=S.clips.length-1;조각계산();글넣기('슬로모션',조각시작(sel),TOT,0.72,'red');바뀜()}},
+ {k:'stk',n:'굿샷 글표 붙이기: 처음 3초 위에 스티커',f:function(){if(S.stk.length>=20){say('스티커는 20개까지예요','bad');return}S.stk.push({k:'tGood',x:0.5,y:0.14,sz:0.4,s:0,e:r2(Math.min(TOT,3))});바뀜()}}
+];
+(function(){var b=$('tplMore');if(!b)return;틀목록.forEach(function(t){var x=document.createElement('button');x.className='작은단추';x.textContent=t.n;x.onclick=function(){틀23(t.k)};b.appendChild(x)})})();
+function 틀23(k){if(!S.clips.length)return;멈춤();조각계산();var t=틀목록.filter(function(x){return x.k===k})[0];if(!t)return;t.f();
+  if(k!=='hook'&&k!=='stk'&&k!=='slowend')say(t.n.split(':')[0]+' 틀을 넣었어요. 마음에 안 들면 되돌리기를 눌러요','good')}
+
+/* ══════ v2.3b: 움직임 · 영상 위 영상 · 빠르기 곡선 · 사람 가운데 · 흔들림 · 움직이는 배경 · 미리보기 소리 · 비교 보기 ══════ */
+var _sc23b=새칸채움;새칸채움=function(){_sc23b();S.pip=S.pip||null;S.stab=!!S.stab};새칸채움();
+
+/* 들어오는 움직임: 자바 PkV23b.anim 과 같은 식 (0.5초) */
+function 움직임값(an,g){g=cl(g,0,1);var eo=1-Math.pow(1-g,3),bo=1+2.70158*Math.pow(g-1,3)+1.70158*Math.pow(g-1,2),r={sc:1,al:1,dx:0};
+  if(an==='pop'){r.sc=bo;r.al=Math.min(1,4*g)}
+  else if(an==='slide'){r.al=Math.min(1,3*g);r.dx=-(1-eo)*1.4}
+  else if(an==='grow'){r.sc=eo;r.al=Math.min(1,3*g)}
+  else if(an==='fade'){r.al=g}
+  r.sc=Math.max(0.01,r.sc);return r}
+var _da23=덧그림;
+덧그림=function(){_da23();var W=$('stage').clientWidth,H=$('stage').clientHeight;
+  document.querySelectorAll('#caps .capOv').forEach(function(d){var c=S.caps[+d.dataset.i];if(!c||!(c.an||(c.ex!=null&&c.ey!=null)))return;if(!(T>=c.s&&T<c.e))return;
+    var a=c.an?움직임값(c.an,(T-c.s)/0.5):{sc:1,al:1,dx:0},x=0,y=c.y;
+    if(c.ex!=null&&c.ey!=null&&c.e>c.s){var u=cl((T-c.s)/(c.e-c.s),0,1);u=u*u*(3-2*u);x=c.ex*u;y=c.y+(c.ey-c.y)*u}
+    d.style.translate=((x+a.dx)*W/2)+'px '+((c.y-y)/2*H)+'px';d.style.scale=a.sc;d.style.opacity=a.al})};
+function 움직대상(){if(selCap>=0&&S.caps[selCap])return{o:S.caps[selCap],cap:true};if(S.stk.length)return{o:S.stk[S.stk.length-1],cap:false};return null}
+function 미리움직임(o){멈춤();찾아가기(cl(o.s,0,Math.max(0,TOT-0.01)));틀기();재생끝=Math.min(TOT,o.s+2.5)}
+function 움직임지움(){var t=움직대상();if(!t){say('고른 자막도 붙인 스티커도 없어요','bad');return}var o=t.o;delete o.an;delete o.ex;delete o.ey;delete o.x2;delete o.y2;바뀜();say('움직임을 지웠어요','good')}
+var 끝점고르기=false;
+function 끝점시작(){var t=움직대상();if(!t){say('먼저 자막을 하나 고르거나 스티커를 붙여요','bad');return}멈춤();끝점고르기=true;say('끝 자리를 영상 위에서 톡 눌러요. 처음 자리에서 그곳까지 천천히 움직여요')}
+$('stage').addEventListener('click',function(e){if(!끝점고르기)return;e.stopImmediatePropagation();e.preventDefault();끝점고르기=false;var t=움직대상();if(!t)return;
+  var r=$('stage').getBoundingClientRect(),fx=cl((e.clientX-r.left)/r.width,0,1),fy=cl((e.clientY-r.top)/r.height,0,1);
+  if(t.cap){t.o.ex=r2(fx*2-1);t.o.ey=r2(1-fy*2)}else{t.o.x2=r2(fx);t.o.y2=r2(fy)}
+  바뀜();미리움직임(t.o);say('옮겨 가게 했어요. 마음에 안 들면 되돌리기를 눌러요','good')},true);
+
+/* 영상 위 영상 */
+var PIP고르는중=false,pipV=null,pipC=null;
+function 둘째고르기(){if(!EasyEditPhone.pickLocal){say('이 앱 판에서는 안 돼요','bad');return}PIP고르는중=true;EasyEditPhone.pickLocal()}
+var _gl23b=window.골라짐;
+window.골라짐=function(s){if(!(PIP고르는중&&지금도구==='more'&&더쪽==='pip')){PIP고르는중=false;return _gl23b(s)}
+  PIP고르는중=false;var o=JSON.parse(s);if(!o.ok){say(o.msg,'bad');return}
+  SRC[o.i]={name:o.name,sec:o.sec,w:o.w||1080,h:o.h||1920,fps:o.fps||30,strip:[]};
+  var ln=r2(Math.min(o.sec,Math.max(5,TOT-T)));S.pip={s:o.i,a:0,b:ln,ln:ln,at:r2(T),x:0.8,y:0.2,sz:0.3,green:false,vol:1};바뀜();
+  say('둘째 영상을 골랐어요 ('+o.sec.toFixed(1)+'초). 어디에·얼마나 크게 나올지 정해요','good')};
+function pip비디오(){var p=S.pip;if(!p||p.s==null||!SRC[p.s])return null;if(pipV&&pipV._s===p.s)return pipV;if(pipV){pipV.remove();pipV=null}
+  var v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v._s=p.s;
+  var u=(EasyEditPhone.previewUrlOf&&EasyEditPhone.previewUrlOf(p.s))||'';if(u)v.src=u+'?p='+Date.now();
+  v.style.cssText='position:absolute;display:none;z-index:5;pointer-events:none;object-fit:contain';
+  $('stage').insertBefore(v,$('drawCv'));pipV=v;
+  if(!pipC){pipC=document.createElement('canvas');pipC.style.cssText='position:absolute;display:none;z-index:6;pointer-events:none';$('stage').insertBefore(pipC,$('drawCv'))}
+  return v}
+function pip그림(){var p=S.pip,v=pip비디오();
+  if(!v||!p||p.s==null){if(pipV)pipV.style.display='none';if(pipC)pipC.style.display='none';return}
+  var len=p.b-p.a,on=T>=p.at-1e-6&&T<p.at+len;
+  if(!on){v.style.display='none';if(pipC)pipC.style.display='none';if(!v.paused)v.pause();return}
+  var W=$('stage').clientWidth,H=$('stage').clientHeight,sz=cl(p.sz||0.3,0.1,0.4),sr=SRC[p.s]||{w:1,h:1},ar=(sr.w&&sr.h)?sr.w/sr.h:1,w=W*sz,h=w/ar;
+  var 목표=p.a+(T-p.at);
+  if(재생중){if(v.paused)v.play().catch(function(){});if(Math.abs(v.currentTime-목표)>0.4){try{v.currentTime=목표}catch(e){}}}
+  else{if(!v.paused)v.pause();if(Math.abs(v.currentTime-목표)>0.05){try{v.currentTime=목표}catch(e){}}}
+  var L=(p.x*W-w/2)+'px',Tp=(p.y*H-h/2)+'px';
+  v.style.left=L;v.style.top=Tp;v.style.width=w+'px';v.style.height=h+'px';
+  if(p.green&&pipC){v.style.display='block';v.style.opacity='0';pipC.style.display='block';pipC.style.left=L;pipC.style.top=Tp;pipC.style.width=w+'px';pipC.style.height=h+'px';
+    var cw=Math.max(8,Math.round(w/2)),ch=Math.max(8,Math.round(h/2));if(pipC.width!==cw||pipC.height!==ch){pipC.width=cw;pipC.height=ch}
+    try{var g=pipC.getContext('2d');g.clearRect(0,0,cw,ch);g.drawImage(v,0,0,cw,ch);var im=g.getImageData(0,0,cw,ch),px=im.data;
+      for(var i=0;i<px.length;i+=4){var r=px[i],gg=px[i+1],b=px[i+2],d=gg-Math.max(r,b);if(d<=12)continue;px[i+3]=d>=55?0:Math.round(255*(1-(d-12)/43));px[i+1]=Math.min(gg,Math.max(r,b)+6)}
+      g.putImageData(im,0,0)}catch(e){}}
+  else{v.style.display='block';v.style.opacity='1';v.style.border='2px solid #fff';if(pipC)pipC.style.display='none'}}
+var _dp23=덧그림;덧그림=function(){_dp23();pip그림()};
+function 둘째미리(){var p=S.pip;if(!p||p.s==null){say('먼저 둘째 영상을 골라요','bad');return}멈춤();찾아가기(cl(p.at,0,Math.max(0,TOT-0.01)));틀기();재생끝=Math.min(TOT,p.at+(p.b-p.a))}
+function 둘째지금(){var p=S.pip;if(!p||p.s==null){say('먼저 둘째 영상을 골라요','bad');return}p.at=r2(T);바뀜()}
+function 둘째지움(){if(!S.pip){return}S.pip=null;바뀜();say('둘째 영상을 뺐어요','good')}
+function 둘째길이맞춤(){var p=S.pip,sec=(SRC[p.s]||{}).sec||p.b;p.a=r2(cl(p.a,0,Math.max(0,sec-0.5)));p.b=r2(Math.min(sec,p.a+(p.ln||3)))}
+$('pipA').addEventListener('input',function(){var p=S.pip;if(!p)return;p.a=r2(+this.value);둘째길이맞춤();찾아가기(T)});
+$('pipA').addEventListener('change',function(){바뀜()});
+$('pipGreen').addEventListener('change',function(){var p=S.pip;if(!p){this.checked=false;say('먼저 둘째 영상을 골라요','bad');return}p.green=this.checked;바뀜()});
+$('stabOn').addEventListener('change',function(){S.stab=this.checked;바뀜();say(S.stab?'흔들림 줄이기를 켰어요. 만들 때 조금 더 걸려요':'흔들림 줄이기를 껐어요','good')});
+
+/* 빠르기 곡선 */
+function 곡선나누기(ci,경계,속도,이름){var c=S.clips[ci];if(!c)return false;if(c.rev){say('거꾸로 조각은 안 돼요','bad');return false}
+  var 새=[];for(var i=0;i<속도.length;i++){var a=경계[i],b=경계[i+1];if(b-a<0.12)continue;var n=JSON.parse(JSON.stringify(c));n.a=r2(a);n.b=r2(b);n.sp=속도[i];
+    n.fr=(c.fr||[]).filter(function(f){return f.at>=a&&f.at<b});if(새.length){n.sub=true;delete n.tk}새.push(n)}
+  if(새.length<2){say('조각이 너무 짧아서 나눌 수 없어요','bad');return false}
+  S.clips.splice.apply(S.clips,[ci,1].concat(새));sel=ci;바뀜();찾아가기(조각시작(sel));say(이름+' 로 '+새.length+'조각으로 나눴어요. 잘못했으면 되돌리기를 눌러요','good');return true}
+function 임팩트곡선(ci,at){var c=S.clips[ci];if(!c)return;var x1=Math.max(c.a,at-0.8),x2=Math.min(c.b,at+0.8);
+  곡선나누기(ci,[c.a,x1,x2,c.b],[c.sp,0.3,c.sp],'공 맞는 곳만 느리게')}
+function 곡선(k){var c=S.clips[sel];if(!c)return;멈춤();if(c.rev){say('거꾸로 조각은 안 돼요','bad');return}
+  if(k==='impact'){if(c.b-c.a<1){say('조각이 1초는 넘어야 해요','bad');return}귀부름('curve');return}
+  if(k==='impactHere'){var w=원본때(T);if(!w)return;임팩트곡선(w.ci,r2(w.t));return}
+  var d=c.b-c.a;if(d<1){say('조각이 1초는 넘어야 해요','bad');return}var q=d/3;
+  if(k==='s2f')곡선나누기(sel,[c.a,c.a+q,c.a+2*q,c.b],[0.5,1,2],'느리게→빠르게');
+  else if(k==='f2s')곡선나누기(sel,[c.a,c.a+q,c.a+2*q,c.b],[2,1,0.5],'빠르게→느리게')}
+var _dc23b=window.딱찾음;
+window.딱찾음=function(s){if(귀용도!=='curve')return _dc23b(s);귀용도='';var o=JSON.parse(s);
+  if(!o.ok){say(o.msg+' 공 맞는 장면에 두고 "지금 보는 장면을 공 맞는 곳으로"를 눌러요','bad');return}
+  var ci=-1;for(var i=0;i<S.clips.length;i++){var c=S.clips[i];if(c.s===o.s&&o.at>=c.a&&o.at<=c.b){ci=i;break}}
+  if(ci<0){say('찾은 자리('+mmss(o.at)+')가 남긴 부분 밖이에요','bad');return}임팩트곡선(ci,o.at)};
+
+/* 사람 가운데 맞추기 */
+var 찾는사람=null;
+function 사람가운데(){var c=S.clips[sel];if(!c)return;if(!EasyEditPhone.findPerson){say('이 앱 판에서는 안 돼요','bad');return}
+  if(c.rev){say('거꾸로 조각은 안 돼요','bad');return}멈춤();찾는사람=c;say('사람이 있는 곳을 찾는 중이에요…');EasyEditPhone.findPerson(JSON.stringify({s:c.s,a:c.a,b:c.b}))}
+window.사람찾음=function(s){var o=JSON.parse(s),c=찾는사람;찾는사람=null;if(!o.ok){say(o.msg,'bad');return}
+  if(!c||S.clips.indexOf(c)<0){say('조각이 바뀌어서 다시 눌러요','bad');return}
+  var hf=o.hf>0.05?o.hf:0.5;c.z=r2(cl(0.8/hf,1.3,2));c.zx=r2(2*o.cx-1);c.zy=r2(1-2*o.cy);c.z2=0;확대맞춤(c);바뀜();찾아가기(T);
+  say('사람을 가운데로 '+c.z+'배 확대했어요 (장면 '+o.n+'곳에서 찾음). 확대 도구로 더 고칠 수 있어요','good')};
+
+/* 한 번에 값 바꾸기 */
+var _vb23b=값바꿈;
+값바꿈=function(k,v){
+  if(k==='an23'){var t=움직대상();if(!t){say('먼저 자막을 하나 고르거나 스티커를 붙여요','bad');return}if(v)t.o.an=v;else delete t.o.an;바뀜();미리움직임(t.o)}
+  else if(k==='pipPos'){var p=S.pip;if(!p){say('먼저 둘째 영상을 골라요','bad');return}p.x=v.charAt(0)==='l'?0.2:0.8;p.y=v.charAt(1)==='t'?0.2:0.8;바뀜()}
+  else if(k==='pipSz'){var p2=S.pip;if(!p2){say('먼저 둘째 영상을 골라요','bad');return}p2.sz=+v;바뀜()}
+  else if(k==='pipLn'){var p3=S.pip;if(!p3){say('먼저 둘째 영상을 골라요','bad');return}p3.ln=+v;둘째길이맞춤();바뀜()}
+  else if(k==='bgv'){var c=S.clips[sel];if(!c)return;if(c.rev){say('거꾸로 조각은 안 돼요','bad');return}if(v)c.bgv=v;else delete c.bgv;바뀜();
+    if(v)say('만들 때 사람만 남겨요 (조각 전체, 원래 소리 그대로, 길수록 시간이 걸려요)','good')}
+  else _vb23b(k,v)};
+
+/* 판 다시 채우기·빨간 점 */
+var _pc23b=판채움;
+판채움=function(){_pc23b();if(!S.clips[sel])return;var c=S.clips[sel],t=움직대상(),p=S.pip;
+  칩('an23',t?(t.o.an||''):'');칩('bgv',c.bgv||'');
+  var a1=t?(t.cap?'자막 "'+(t.o.t||'').slice(0,12).replace(/[<>&]/g,'')+'"':'마지막 스티커'):'없음 (자막을 고르거나 스티커를 붙여요)';
+  $('anInfo').textContent='움직임을 줄 것: '+a1+(t?' · 들어오는 움직임 '+({pop:'톡 튀기',slide:'밀려오기',grow:'커지기',fade:'흐려지며 나오기'}[t.o.an]||'없음')+' · 옮겨 가기 '+(((t.cap&&t.o.ex!=null)||(!t.cap&&t.o.x2!=null))?'있음':'없음'):'');
+  $('pipGreen').checked=!!(p&&p.green);$('stabOn').checked=!!S.stab;
+  if(p&&p.s!=null){var sec=(SRC[p.s]||{}).sec||10;$('pipA').max=Math.max(0.5,sec-0.5);$('pipA').value=p.a;칩('pipSz',p.sz);칩('pipLn',p.ln||3);
+    칩('pipPos',(p.x<0.5?'l':'r')+(p.y<0.5?'t':'b'));
+    $('pipInfo').textContent='둘째 영상 '+mmss(p.a)+' 부터 '+(p.b-p.a).toFixed(1)+'초를 '+mmss(p.at)+' 에 얹어요'+(p.green?' · 초록 배경 지움':'')}
+  else{$('pipInfo').textContent='아직 둘째 영상이 없어요';칩('pipPos','');칩('pipSz',-1);칩('pipLn',-1)}
+  $('advInfo').textContent=(S.stab?'흔들림 줄이기 켬 · ':'')+(c.bgv?'이 조각 배경 '+(c.bgv==='dark'?'어둡게':'흐리게'):'')};
+var _pi23b=표시;
+표시=function(){_pi23b();var m=document.querySelector('.도구[data-tool=more]');
+  if(m&&(S.pip||S.stab||S.clips.some(function(c){return c.bgv||c.sub})||S.caps.some(function(c){return c.an||c.ex!=null})||S.stk.some(function(c){return c.an||c.x2!=null})))m.classList.add('바뀜')};
+var _dz23b=더쪽열기;
+더쪽열기=function(m){if(m!=='cmp')비교닫기();if(m!=='pip')PIP고르는중=false;_dz23b(m)};
+
+/* 미리보기에서 녹음·글 읽기 소리 */
+var 녹음소리={},녹음막음=false;
+function 녹음오디오(r){if(녹음소리[r.id])return 녹음소리[r.id];var u=(EasyEditPhone.recUrl&&EasyEditPhone.recUrl(r.id))||'';if(!u)return null;
+  var a=new Audio();a.preload='auto';a.src=u;녹음소리[r.id]=a;return a}
+function 녹음틀기(r,처음){if(녹음중||녹음막음)return;var a=녹음오디오(r);if(!a)return;a.volume=cl(r.v==null?1:r.v,0,1);try{a.currentTime=처음?0:Math.max(0,T-r.t)}catch(e){}a.play().catch(function(){})}
+var _tg23b=틀기;
+틀기=function(){_tg23b();if(!재생중||녹음중||녹음막음)return;S.rec.forEach(function(r){if(T>=r.t-1e-3&&T<r.t+r.sec)녹음틀기(r,false)})};
+var _mj23b=멈춤;
+멈춤=function(){var 돌았나=재생중;_mj23b();if(돌았나)Object.keys(녹음소리).forEach(function(k){var a=녹음소리[k];if(a&&!a.paused)a.pause()})};
+var _ek23b=효과때;
+효과때=function(a,b){_ek23b(a,b);if(b<=a||b-a>0.5||녹음중||녹음막음)return;
+  S.rec.forEach(function(r){if(r.t>a&&r.t<=b)녹음틀기(r,true)});
+  if(S.tts&&S.tts.on&&EasyEditPhone.ttsSay)S.caps.forEach(function(c){if((c.t||'').trim()&&c.s>a&&c.s<=b)EasyEditPhone.ttsSay(c.t)})};
+
+/* 두 스윙 나란히: 만들기 전에 여기서 바로 보기 */
+var 비교박스=null,비교타이머=0;
+function 비교닫기(){if(비교타이머){clearInterval(비교타이머);비교타이머=0}if(비교박스){비교박스.querySelectorAll('video').forEach(function(v){try{v.pause();v.removeAttribute('src');v.load()}catch(e){}});비교박스.remove();비교박스=null}}
+function 비교미리보기(){var m=S.cmp;if(!m||!m.a||!m.b){say('A 와 B 를 먼저 담아요','bad');return}if(!EasyEditPhone.previewUrlOf){say('이 앱 판에서는 안 돼요','bad');return}
+  멈춤();비교닫기();var box=document.createElement('div');box.id='cmpPrev';
+  box.style.cssText='position:absolute;inset:0;background:#000;z-index:30;display:flex;gap:2px;flex-direction:'+(m.mode==='tb'?'column':'row');
+  var 둘=[m.a,m.b],vs=둘.map(function(x){var w=document.createElement('div');w.style.cssText='flex:1;position:relative;overflow:hidden;min-width:0;min-height:0';
+    var v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=(EasyEditPhone.previewUrlOf(x.s)||'')+'?c='+Date.now();
+    v.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain';w.appendChild(v);box.appendChild(w);v._w=w;return v});
+  var 닫=document.createElement('button');닫.textContent='닫기';닫.className='작은단추 주';닫.style.cssText='position:absolute;left:8px;top:8px;z-index:31';닫.onclick=function(e){e.stopPropagation();비교닫기()};box.appendChild(닫);
+  box.addEventListener('click',function(e){e.stopPropagation()});$('stage').appendChild(box);비교박스=box;
+  vs.forEach(function(v,i){var x=둘[i],rot=x.rot||0,tf='';if(rot===90||rot===270){var r=v._w.getBoundingClientRect();v.style.inset='auto';v.style.left='50%';v.style.top='50%';v.style.width=r.height+'px';v.style.height=r.width+'px';tf='translate(-50%,-50%) '}
+    if(rot)tf+='rotate('+rot+'deg) ';if(x.flip)tf+='scaleX(-1)';v.style.transform=tf});
+  function 시작(){둘.forEach(function(x,i){var v=vs[i];try{v.currentTime=x.a}catch(e){}v.playbackRate=x.sp||1;v.play().catch(function(){})})}
+  var 준비=0;vs.forEach(function(v){v.addEventListener('loadeddata',function(){if(++준비===2)시작()})});
+  var 쉼=0;비교타이머=setInterval(function(){var 끝=0;둘.forEach(function(x,i){var v=vs[i];if(v.currentTime>=x.b-0.03){if(!v.paused)v.pause();끝++}});
+    if(끝===2){if(++쉼>8){쉼=0;시작()}}else 쉼=0},100);
+  say('두 영상을 같이 틀어요. 끝나면 되풀이해요. 닫기를 눌러 돌아와요')}
+/* ══════ v2.4: 겹 영상·열쇠 움직임·점 따라가기·모양 가리기·색 고치기·작업 저장·한 줄 만들기·제목 그림 ══════ */
+(function(){
+var V={selLy:-1,nid:1,lyPick:false,picking:false,pt:null,trk:null,trkSerial:0,cards:{},cardQ:[],cardBusy:false,cardFail:{},stab:null,pending:null,genAC:false,slot:1,kfT:'ly',kfE:'0',mkT:'all',cdSt:'navy',cdLn:'3',cdWh:'front',eatClick:0};
+var LYEL={};
+function qs(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[<>&"']/g,'')}
+function sl(id,label,mn,mx,st,val){return '<div class="줄"><span>'+label+'</span><input id="'+id+'" class="밀대" type="range" min="'+mn+'" max="'+mx+'" step="'+st+'" value="'+val+'"></div>'}
+function chs(k,arr){return '<div class="쪽들" data-for="'+k+'">'+arr.map(function(a){return '<button class="쪽" data-v="'+a[0]+'">'+a[1]+'</button>'}).join('')+'</div>'}
+function ck(id,label){return '<label class="줄"><span>'+label+'</span><span class="켜끄기"><input id="'+id+'" type="checkbox"><i></i></span></label>'}
+function bt(fn,label,main){return '<button class="작은단추'+(main?' 주':'')+'" onclick="V24.'+fn+'()">'+label+'</button>'}
+function fixIdx(){V.selLy=S.layers.length?cl(V.selLy,0,S.layers.length-1):-1}
+function curLy(){fixIdx();return V.selLy>=0?S.layers[V.selLy]:null}
+
+/* ── 움직임 열쇠·점 따라가기 계산 (Java 와 같은 식) ── */
+function ease(e,u){u=cl(u,0,1);if(e===1)return u*u*(3-2*u);if(e===2)return u*u;if(e===3)return 1-(1-u)*(1-u);if(e===4){var v=u-1;return 1+2.70158*v*v*v+1.70158*v*v}return u}
+function kfEval(k,t){if(!k||!k.length)return null;var n=k.length;
+  if(n===1||t<=k[0].t)return k[0];if(t>=k[n-1].t)return k[n-1];
+  var i=1;while(i<n-1&&k[i].t<t)i++;var a=k[i-1],b=k[i],u=ease(b.e||0,(t-a.t)/Math.max(1e-6,b.t-a.t));
+  function L(p){return a[p]+(b[p]-a[p])*u}return{x:L('x'),y:L('y'),sc:L('sc'),rot:L('rot'),op:L('op')}}
+function tpEval(tp,t){if(!tp||tp.length<2)return null;if(t<=tp[0][0])return{x:tp[0][1],y:tp[0][2]};var n=tp.length;if(t>=tp[n-1][0])return{x:tp[n-1][1],y:tp[n-1][2]};
+  var i=1;while(i<n-1&&tp[i][0]<t)i++;var a=tp[i-1],b=tp[i],u=(t-a[0])/Math.max(1e-6,b[0]-a[0]);return{x:a[1]+(b[1]-a[1])*u,y:a[2]+(b[2]-a[2])*u}}
+/* 자막·스티커: 열쇠(kf) 또는 따라가기(tp) 가 있으면 자리값을 낸다. 없으면 null */
+function 열쇠자리(o,kind){if(!o||(!o.kf&&!o.tp))return null;var k=o.kf?kfEval(o.kf,T-o.s):null,p=o.tp?tpEval(o.tp,T):null;
+  var r={x:k?k.x:(kind==='cap'?0.5:o.x),y:k?k.y:(kind==='cap'?(1-o.y)/2:o.y),sc:k?k.sc:1,rot:k?k.rot:0,op:k?k.op:1};if(p){r.x=p.x;r.y=p.y}return r}
+
+/* ── 제목 그림 (폰이 그려 준 그림을 받아 둠, 한 번에 하나씩) ── */
+function cardKey(c,h){return JSON.stringify([c.t||'',c.sub||'',c.st||'navy',h])}
+function cardImg(c,h,cb){var key=cardKey(c,h);if(V.cards[key])return V.cards[key];if(V.cardFail[key])return null;
+  if(!V.cardQ.some(function(q){return q.key===key})){V.cardQ.push({key:key,req:{t:c.t||'',sub:c.sub||'',st:c.st||'navy',h:h},cb:cb})}
+  else if(cb)V.cardQ.forEach(function(q){if(q.key===key)q.cb=cb});
+  cardNext();return null}
+function cardNext(){if(V.cardBusy||!V.cardQ.length)return;if(!EasyEditPhone.cardPreview){V.cardQ.forEach(function(q){V.cardFail[q.key]=1});V.cardQ=[];return}
+  V.cardBusy=true;try{EasyEditPhone.cardPreview(JSON.stringify(V.cardQ[0].req))}catch(e){V.cardBusy=false;V.cardFail[V.cardQ[0].key]=1;V.cardQ.shift()}}
+window.제목미리=function(s){var o;try{o=JSON.parse(s)}catch(e){o={ok:false}}var q=V.cardQ.shift();V.cardBusy=false;
+  if(q){if(o.ok)V.cards[q.key]='data:image/jpeg;base64,'+o.b64;else{V.cardFail[q.key]=1;if(o.msg)say(o.msg,'bad')}if(q.cb)try{q.cb(o.ok)}catch(e){}}
+  cardNext();덧그림()};
+function stageH(){var st=qs('stage'),W=st.clientWidth||1,H=st.clientHeight||1;return Math.max(120,Math.round(540*H/W))}
+
+/* ── 모양 가리기 CSS (미리보기는 비슷하게만 보여요) ── */
+function maskCss(m,inside){var r={mi:'',cp:''};if(!m||!m.type)return r;
+  var f=cl(m.f||0,0,1),cx=(m.cx==null?0.5:m.cx)*100,cy=(m.cy==null?0.5:m.cy)*100,w=(m.w==null?0.5:m.w)*100,h=(m.h==null?0.5:m.h)*100,A=Math.round((1-f)*100);
+  if(m.type===1){r.mi='radial-gradient(ellipse '+(w/2)+'% '+(h/2)+'% at '+cx+'% '+cy+'%,'+(inside?'#000 '+A+'%,transparent 100%':'transparent '+A+'%,#000 100%')+')'}
+  else if(m.type===2){var x1=cx-w/2,x2=cx+w/2,y1=cy-h/2,y2=cy+h/2,rc=x1+'% '+y1+'%,'+x2+'% '+y1+'%,'+x2+'% '+y2+'%,'+x1+'% '+y2+'%';
+    r.cp=inside?'polygon('+rc+')':'polygon(evenodd,0% 0%,100% 0%,100% 100%,0% 100%,0% 0%,'+x1+'% '+y1+'%,'+x1+'% '+y2+'%,'+x2+'% '+y2+'%,'+x2+'% '+y1+'%,'+x1+'% '+y1+'%)'}
+  else if(m.type===3){var p=cy,a=Math.max(0,p-f*25),b=Math.min(100,p+f*25+0.1);r.mi='linear-gradient('+(m.ang||0)+'deg,'+(inside?'#000 '+a+'%,transparent '+b+'%':'transparent '+a+'%,#000 '+b+'%')+')'}
+  return r}
+function putMask(el,m,inside){var c=maskCss(m,inside);el.style.webkitMaskImage=c.mi||'none';el.style.maskImage=c.mi||'none';el.style.clipPath=c.cp||'none'}
+
+/* ── 색 고치기 (미리보기용 비슷한 색, 만들 때는 앱이 정확히 계산) ── */
+function colorFilter(){var c=S.color;if(!c)return '';var f='';
+  var br=1+(c.br||0)*0.6+((c.hi||0)+(c.sh||0))*0.1,ct=1+(c.ct||0)*0.6,sat=1+(c.sat||0);
+  f+='brightness('+br.toFixed(3)+') contrast('+ct.toFixed(3)+') saturate('+Math.max(0,sat).toFixed(3)+')';
+  if((c.temp||0)>0)f+=' sepia('+((c.temp)*0.35).toFixed(3)+')';
+  var hr=(c.temp<0?c.temp*25:0)+(c.tint||0)*20;if(hr)f+=' hue-rotate('+hr.toFixed(1)+'deg)';
+  return f}
+
+/* ══════ 화면(HTML) 넣기 ══════ */
+var MENU=[
+ ['ly','겹 영상·겹 제목 (몇 개든 겹치기)'],['kf','움직임 열쇠 (위치·크기·돌기·투명도)'],['tr24','점 따라가기 (글자·스티커가 따라다녀요)'],
+ ['mk','모양 가리기 (동그라미·네모·줄)'],['clr','색 고치기 (밝기·색온도·어두운 가장자리)'],['card','제목 그림 만들기 (글을 그림으로)'],
+ ['gen','한 줄로 영상 만들기'],['proj','작업 저장·불러오기·보내기'],['x24','목소리 들어 보기·흔들림 미리·부드러운 느리게']];
+var PAN={};
+PAN.ly='<p>영상 위에 영상이나 제목 그림을 개수 제한 없이 겹쳐요. 하나마다 나오는 때·자리·크기·투명도를 따로 정해요. 미리보기는 소리 없이, 만들 때 소리가 섞여요.</p>'
+ +'<div class="줄">'+bt('lyAddVideo','겹 영상 더하기',1)+bt('lyAddCard','겹 제목 더하기')+'</div><div id="lyList"></div>'
+ +sl('lyAt','나오는 때 (초)',0,60,0.1,0)+sl('lyLen','나오는 길이 (초)',0.3,60,0.1,3)+sl('lyX','가로 자리',0,1,0.01,0.75)+sl('lyY','세로 자리',0,1,0.01,0.25)
+ +sl('lySz','크기',0.08,1,0.01,0.35)+sl('lyOp','투명도 (1 이 보통)',0,1,0.01,1)+sl('lyRot','돌리기 (도)',-180,180,1,0)+sl('lyVol','소리 크기 (0 이면 끔)',0,2,0.1,1)
+ +ck('lyGreen','초록 배경 지우기')
+ +'<p>겹 제목 글</p><input id="lyCT" type="text" maxlength="40" placeholder="겹 제목 글"><input id="lyCS" type="text" maxlength="40" placeholder="작은 글 (없어도 돼요)" style="margin-top:6px">'
+ +'<div class="줄">'+bt('lyNow','지금 시각부터 나오게')+bt('lyPlay','틀어 보기')+bt('lyDel','빼기')+'</div><p id="lyInfo"></p>';
+PAN.kf='<p>고른 것(겹 영상·자막·스티커)에 움직임 열쇠를 찍어요. 시각을 옮겨 가며 값을 바꾸고 "열쇠 넣기"를 누르면 그 사이를 부드럽게 움직여요.</p>'
+ +'<p>무엇에</p>'+chs('kfT',[['ly','겹 영상'],['cap','고른 자막'],['stk','마지막 스티커']])
+ +sl('kfX','가로 자리',0,1,0.01,0.5)+sl('kfY','세로 자리',0,1,0.01,0.5)+sl('kfSc','크기 배율',0.2,3,0.05,1)+sl('kfRot','돌리기 (도)',-360,360,1,0)+sl('kfOp','투명도',0,1,0.01,1)
+ +'<p>움직임 모양</p>'+chs('kfE',[['0','일정하게'],['1','부드럽게'],['2','천천히 시작'],['3','천천히 끝'],['4','튕기며']])
+ +'<div class="줄">'+bt('kfAdd','지금 시각에 열쇠 넣기',1)+bt('kfLast','마지막 열쇠 빼기')+bt('kfClear','열쇠 모두 지우기')+bt('kfPlay','틀어 보기')+'</div><p id="kfInfo"></p>';
+PAN.tr24='<p>영상에서 따라갈 곳을 한 번 톡 눌러 고르면, 폰이 그 점을 영상 끝까지 따라가요. 고른 자막이나 스티커가 그 점을 따라다녀요. 확대·돌리기를 한 조각에서는 조금 어긋날 수 있어요.</p>'
+ +'<p>무엇이 따라갈까요</p>'+chs('trT',[['cap','고른 자막'],['stk','마지막 스티커']])
+ +'<div class="줄">'+bt('trPick','따라갈 곳 고르기',1)+bt('trGo','따라가기 시작')+bt('trClear','따라가기 지우기')+'</div><p id="trInfo"></p>';
+PAN.mk='<p>영상의 한 부분만 보이게 가려요 (동그라미·네모·줄). 가장자리를 부드럽게, 안팎을 바꾸기도 해요. 미리보기는 비슷한 모양으로만 보여요.</p>'
+ +'<p>어디에</p>'+chs('mkT',[['all','영상 전체'],['ly','고른 겹 영상']])
+ +'<p>모양</p>'+chs('mkType',[['0','안 가림'],['1','동그라미'],['2','네모'],['3','줄(반쪽)']])
+ +sl('mkCx','가운데 가로',0,1,0.01,0.5)+sl('mkCy','가운데 세로',0,1,0.01,0.5)+sl('mkW','가로 크기',0.05,1,0.01,0.5)+sl('mkH','세로 크기',0.05,1,0.01,0.5)
+ +sl('mkF','가장자리 부드럽게',0,1,0.01,0.2)+sl('mkAng','줄 기울기 (도)',-180,180,1,0)+ck('mkInv','안팎 바꾸기')+sl('mkDim','가려진 곳 어둡기 (영상 전체일 때)',0,1,0.05,0.9)+'<p id="mkInfo"></p>';
+PAN.clr='<p>색을 고쳐요. 미리보기는 비슷한 색으로 보이고, 만들 때는 앱이 정확히 계산해요.</p>'
+ +sl('clBr','밝기',-1,1,0.05,0)+sl('clCt','대비',-1,1,0.05,0)+sl('clSat','선명함',-1,1,0.05,0)+sl('clTemp','색 온도 (왼쪽 차갑게·오른쪽 따뜻하게)',-1,1,0.05,0)
+ +sl('clTint','색 치우침 (초록·보라)',-1,1,0.05,0)+sl('clHi','밝은 곳',-1,1,0.05,0)+sl('clSh','어두운 곳',-1,1,0.05,0)+sl('clVig','가장자리 어둡게',0,1,0.05,0)
+ +'<div class="줄">'+bt('clReset','색 고친 것 모두 되돌리기')+'</div><p id="clInfo"></p>';
+PAN.card='<p>쓴 글을 폰이 그림으로 그려 줘요. 영상 앞뒤에 제목 조각으로 넣거나, 영상 위에 겹쳐요.</p>'
+ +'<input id="cdT" type="text" maxlength="40" placeholder="큰 글 예: 오늘의 레슨"><input id="cdS" type="text" maxlength="40" placeholder="작은 글 (없어도 돼요)" style="margin-top:6px">'
+ +'<p>그림 모양</p>'+chs('cdSt',[['navy','남색'],['green','초록'],['sunset','노을'],['dark','어둡게'],['paper','종이'],['sky','하늘'],['plum','자주'],['gold','금색'],['mint','민트'],['red','빨강']])
+ +'<p>나오는 길이</p>'+chs('cdLn',[['2','2초'],['3','3초'],['5','5초'],['8','8초']])
+ +'<p>어디에 넣을까요</p>'+chs('cdWh',[['front','맨 앞'],['after','고른 조각 뒤'],['end','맨 뒤']])
+ +'<div class="줄">'+bt('cdPrev','그림 미리 보기')+bt('cdIns','제목 조각으로 넣기',1)+bt('cdLy','겹 제목으로 넣기')+'</div><img id="cdImg" alt="" style="display:none;width:60%;border-radius:10px;margin-top:8px"><p id="cdInfo"></p>';
+PAN.gen='<p>한 줄만 쓰면 폰이 알아서 편집해요. 제목 그림·자막·강조 표시·느리게·음악을 넣어요. (폰 안에서 규칙대로 해요. 못 알아들은 말은 그냥 자막이 돼요.) 예: 백스윙 때 머리 고정</p>'
+ +'<input id="genT" type="text" maxlength="60" placeholder="한 줄 예: 백스윙 때 머리 고정">'+ck('genAC','영상 속 말도 자막으로 넣기 (조금 걸려요)')
+ +'<div class="줄">'+bt('genRun','이 한 줄로 영상 만들기',1)+'</div><p id="genInfo"></p>';
+PAN.proj='<p>작업을 폰 안에 저장해 두고 나중에 이어서 해요. 서버·로그인 없이, 파일로 내보내거나 공유 창으로 클라우드·메신저에 보낼 수도 있어요. 불러올 때 영상은 저장했던 것과 같은 순서로 다시 골라요.</p>'
+ +chs('pjSlot',[['1','칸 1'],['2','칸 2'],['3','칸 3']])
+ +'<div class="줄">'+bt('pjSave','이 칸에 저장',1)+bt('pjLoad','이 칸에서 불러오기')+bt('pjDel','이 칸 비우기')+'</div>'
+ +'<div class="줄">'+bt('pjFile','파일로 내보내기')+bt('pjShare','공유 창으로 보내기')+bt('pjOpen','파일에서 불러오기')+'</div><p id="pjInfo"></p>';
+PAN.x24='<p>고른 조각에 쓰는 도구예요.</p>'
+ +'<div class="줄">'+bt('vtTry','정한 목소리 효과 들어 보기',1)+'</div><p id="vtInfo"></p>'
+ +ck('stabPrev','흔들림 줄인 모습 미리 보기 (고른 조각)')+'<p id="spInfo"></p>'
+ +ck('smOn','부드럽게 느리게 (느린 조각에서 빠진 장면을 폰이 채워요, 만들 때 오래 걸려요)')+'<p id="smInfo"></p>';
+
+(function build(){var m=qs('moreMenu'),sub=qs('moreSub');if(!m||!sub)return;
+  MENU.forEach(function(x){m.insertAdjacentHTML('beforeend','<button class="작은단추 주" onclick="더쪽열기(\''+x[0]+'\')">'+x[1]+'</button>')});
+  Object.keys(PAN).forEach(function(k){sub.insertAdjacentHTML('beforeend','<div class="더쪽" data-m="'+k+'" hidden>'+PAN[k]+'</div>')});
+  var ov='<div id="mkOv" style="position:absolute;inset:0;z-index:4;pointer-events:none;display:none;background:#000"></div><div id="vigOv" style="position:absolute;inset:0;z-index:4;pointer-events:none;display:none"></div><img id="cdOv" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:6;pointer-events:none;display:none"><div id="trMk" style="position:absolute;z-index:12;pointer-events:none;display:none;width:26px;height:26px;margin:-13px 0 0 -13px;border:3px solid #ff0;border-radius:50%;box-shadow:0 0 0 2px #000"></div>';
+  qs('drawCv').insertAdjacentHTML('beforebegin',ov);
+  sub.querySelectorAll('.쪽들').forEach(function(g){if(!PAN[g.parentNode.dataset.m])return;g.addEventListener('click',function(e){var b=e.target.closest('.쪽');if(!b)return;e.preventDefault();chip(g.dataset.for,b.dataset.v)})})})();
+function chipOn(k,v){document.querySelectorAll('[data-for='+k+'] .쪽').forEach(function(x){x.classList.toggle('켬',x.dataset.v===String(v))})}
+
+/* ══════ 겹 영상·겹 제목 ══════ */
+var API={};
+API.lyAddVideo=function(){if(!S.clips.length){say('먼저 영상을 골라요','bad');return}if(!EasyEditPhone.pickLocal){say('이 앱 판에서는 안 돼요','bad');return}V.lyPick=true;멈춤();EasyEditPhone.pickLocal()};
+API.lyAddCard=function(){if(!S.clips.length){say('먼저 영상을 골라요','bad');return}멈춤();
+  S.layers.push({id:V.nid++,k:'card',s:0,at:r2(T),x:0.5,y:0.5,sz:0.8,op:1,rot:0,len:3,card:{t:'제목을 써요',sub:'',st:'navy'}});V.selLy=S.layers.length-1;바뀜();say('겹 제목을 넣었어요. 아래에서 글을 고쳐요','good')};
+function lyLen(L){var raw=L.k==='card'?(L.len||3):Math.max(0.1,(L.b||0)-(L.a||0));return Math.max(0.1,Math.min(raw,Math.max(0.1,TOT-L.at)))}
+function lyName(L,i){return (i+1)+'. '+(L.k==='card'?'제목 "'+esc((L.card||{}).t).slice(0,10)+'"':'영상 '+esc(((SRC[L.s]||{}).name||'').slice(0,12)))+' · '+mmss(L.at)+' 부터 '+lyLen(L).toFixed(1)+'초'}
+API.lyNow=function(){var L=curLy();if(!L){say('먼저 겹 영상이나 제목을 골라요','bad');return}L.at=r2(T);바뀜()};
+API.lyPlay=function(){var L=curLy();if(!L){say('먼저 겹 영상이나 제목을 골라요','bad');return}멈춤();찾아가기(cl(L.at,0,Math.max(0,TOT-0.01)));틀기();재생끝=Math.min(TOT,L.at+lyLen(L))};
+API.lyDel=function(){var L=curLy();if(!L){return}S.layers.splice(V.selLy,1);fixIdx();바뀜();say('겹친 것을 뺐어요','good')};
+function lyBind(id,fn,live){var e=qs(id);if(!e)return;e.addEventListener('input',function(){var L=curLy();if(!L)return;fn(L,+this.value);덧그림();if(live)live()});e.addEventListener('change',function(){if(curLy())바뀜()})}
+lyBind('lyAt',function(L,v){L.at=r2(v)});lyBind('lyX',function(L,v){L.x=r2(v)});lyBind('lyY',function(L,v){L.y=r2(v)});lyBind('lySz',function(L,v){L.sz=r2(v)});
+lyBind('lyOp',function(L,v){L.op=r2(v)});lyBind('lyRot',function(L,v){L.rot=r2(v)});lyBind('lyVol',function(L,v){L.vol=r2(v)});
+lyBind('lyLen',function(L,v){if(L.k==='card')L.len=r2(v);else L.b=r2(Math.min((SRC[L.s]||{}).sec||L.a+v,L.a+v))});
+qs('lyGreen').addEventListener('change',function(){var L=curLy();if(!L||L.k==='card'){this.checked=false;return}L.green=this.checked;바뀜()});
+['lyCT','lyCS'].forEach(function(id){qs(id).addEventListener('input',function(){var L=curLy();if(!L||L.k!=='card')return;L.card.t=this.value.slice(0,40);L.card.sub=qs('lyCS').value.slice(0,40);if(id==='lyCT')L.card.t=this.value.slice(0,40);else L.card.sub=this.value.slice(0,40);덧그림()});
+  qs(id).addEventListener('change',function(){if(curLy())바뀜()})});
+qs('lyList').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;V.selLy=+b.dataset.i;sync();var L=curLy();if(L)찾아가기(cl(L.at,0,Math.max(0,TOT-0.01)))});
+
+/* 화면에 겹친 것 그리기 */
+function lyElOf(L){var r=LYEL[L.id];if(r)return r;r={};
+  if(L.k==='card'){r.el=new Image()}else{var v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';var u=(EasyEditPhone.previewUrlOf&&EasyEditPhone.previewUrlOf(L.s))||'';if(u)v.src=u+'?l='+L.id+'_'+Date.now();r.el=v}
+  r.el.style.cssText='position:absolute;display:none;z-index:8;pointer-events:none;object-fit:contain;transform-origin:50% 50%';
+  qs('stage').insertBefore(r.el,qs('drawCv'));LYEL[L.id]=r;return r}
+function greenKey(v,cv,w,h){var cw=Math.max(8,Math.round(w/2)),ch=Math.max(8,Math.round(h/2));if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}
+  try{var g=cv.getContext('2d');g.clearRect(0,0,cw,ch);g.drawImage(v,0,0,cw,ch);var im=g.getImageData(0,0,cw,ch),px=im.data;
+    for(var i=0;i<px.length;i+=4){var r=px[i],gg=px[i+1],b=px[i+2],d=gg-Math.max(r,b);if(d<=12)continue;px[i+3]=d>=55?0:Math.round(255*(1-(d-12)/43));px[i+1]=Math.min(gg,Math.max(r,b)+6)}g.putImageData(im,0,0)}catch(e){}}
+function lyDraw(){var st=qs('stage'),W=st.clientWidth,H=st.clientHeight;if(!W)return;var live={};
+  S.layers.forEach(function(L){if(!L.id)L.id=V.nid++;live[L.id]=1;var r=lyElOf(L),el=r.el,len=lyLen(L),on=T>=L.at-1e-6&&T<L.at+len;
+    if(!on){el.style.display='none';if(r.cv)r.cv.style.display='none';if(el.pause&&!el.paused)el.pause();return}
+    var k=L.kf?kfEval(L.kf,T-L.at):null,x=k?k.x:L.x,y=k?k.y:L.y,sc=k?k.sc:1,rot=k?k.rot:(L.rot||0),op=k?k.op:(L.op==null?1:L.op);
+    var w=W*cl(L.sz||0.35,0.08,1),h;
+    if(L.k==='card'){h=H*cl(L.sz||0.35,0.08,1);var im=cardImg(L.card||{},stageH(),function(){덧그림()});if(im){if(el.src!==im)el.src=im}else{el.style.display='none';return}el.style.objectFit='fill'}
+    else{var sr=SRC[L.s]||{w:1,h:1},ar=(sr.w&&sr.h)?sr.w/sr.h:1;h=w/ar;
+      var tg=L.a+(T-L.at);if(재생중){if(el.paused)el.play().catch(function(){});if(Math.abs(el.currentTime-tg)>0.4){try{el.currentTime=tg}catch(e){}}}else{if(!el.paused)el.pause();if(Math.abs(el.currentTime-tg)>0.05){try{el.currentTime=tg}catch(e){}}}}
+    var cssT='rotate('+rot+'deg) scale('+sc+')',left=(x*W-w/2)+'px',top=(y*H-h/2)+'px';
+    var tgt=el;
+    if(L.green&&L.k!=='card'){if(!r.cv){r.cv=document.createElement('canvas');r.cv.style.cssText='position:absolute;display:none;z-index:8;pointer-events:none;transform-origin:50% 50%';qs('stage').insertBefore(r.cv,qs('drawCv'))}
+      el.style.display='block';el.style.opacity='0';el.style.left=left;el.style.top=top;el.style.width=w+'px';el.style.height=h+'px';
+      var cv=r.cv;cv.style.display='block';cv.style.left=left;cv.style.top=top;cv.style.width=w+'px';cv.style.height=h+'px';cv.style.transform=cssT;cv.style.opacity=op;greenKey(el,cv,w,h);tgt=cv}
+    else{if(r.cv)r.cv.style.display='none';el.style.display='block';el.style.left=left;el.style.top=top;el.style.width=w+'px';el.style.height=h+'px';el.style.transform=cssT;el.style.opacity=op}
+    putMask(tgt,L.mask,!(L.mask&&L.mask.inv))});
+  Object.keys(LYEL).forEach(function(id){if(!live[id]){var r=LYEL[id];if(r.el.pause)r.el.pause();r.el.remove();if(r.cv)r.cv.remove();delete LYEL[id]}})}
+
+/* ══════ 열쇠 움직임 ══════ */
+function kfTarget(){if(V.kfT==='ly'){var L=curLy();return L?{o:L,kind:'ly',t0:L.at,def:{x:L.x,y:L.y,sc:1,rot:L.rot||0,op:L.op==null?1:L.op},len:lyLen(L)}:null}
+  if(V.kfT==='cap'){var c=S.caps[selCap];return c?{o:c,kind:'cap',t0:c.s,def:{x:0.5,y:(1-c.y)/2,sc:1,rot:0,op:1},len:c.e-c.s}:null}
+  var d=S.stk[S.stk.length-1];return d?{o:d,kind:'stk',t0:d.s,def:{x:d.x,y:d.y,sc:1,rot:0,op:1},len:d.e-d.s}:null}
+function kfCur(tg){var k=tg.o.kf?kfEval(tg.o.kf,T-tg.t0):null;return k?{x:k.x,y:k.y,sc:k.sc,rot:k.rot,op:k.op}:tg.def}
+API.kfAdd=function(){var tg=kfTarget();if(!tg){say(V.kfT==='ly'?'먼저 겹 영상을 골라요':V.kfT==='cap'?'먼저 자막을 골라요':'먼저 스티커를 붙여요','bad');return}
+  var t=r2(cl(T-tg.t0,0,Math.max(0.1,tg.len)));
+  var row={t:t,x:r2(+qs('kfX').value),y:r2(+qs('kfY').value),sc:r2(+qs('kfSc').value),rot:r2(+qs('kfRot').value),op:r2(+qs('kfOp').value),e:+V.kfE};
+  var k=tg.o.kf||[];k=k.filter(function(r){return Math.abs(r.t-t)>=0.05});if(k.length>=60){say('열쇠는 60개까지예요','bad');return}k.push(row);k.sort(function(a,b){return a.t-b.t});tg.o.kf=k;바뀜();
+  say('열쇠를 넣었어요 ('+k.length+'개). 다른 시각으로 옮겨 값을 바꾸고 또 넣어요','good')};
+API.kfLast=function(){var tg=kfTarget();if(!tg||!tg.o.kf){return}tg.o.kf.pop();if(!tg.o.kf.length)delete tg.o.kf;바뀜()};
+API.kfClear=function(){var tg=kfTarget();if(!tg||!tg.o.kf)return;delete tg.o.kf;바뀜();say('열쇠를 모두 지웠어요','good')};
+API.kfPlay=function(){var tg=kfTarget();if(!tg){say('먼저 고른 것이 있어야 해요','bad');return}멈춤();찾아가기(cl(tg.t0,0,Math.max(0,TOT-0.01)));틀기();재생끝=Math.min(TOT,tg.t0+tg.len)};
+['kfX','kfY','kfSc','kfRot','kfOp'].forEach(function(id){qs(id).addEventListener('input',function(){var tg=kfTarget();if(!tg)return;
+  /* 열쇠 하나도 없으면 바로 보이게 임시 열쇠 한 개로 미리보기 */
+  var r={x:+qs('kfX').value,y:+qs('kfY').value,sc:+qs('kfSc').value,rot:+qs('kfRot').value,op:+qs('kfOp').value};
+  if(tg.kind==='ly'){var L=tg.o;if(!L.kf){L.x=r.x;L.y=r.y;L.rot=r.rot;L.op=r.op}}덧그림()})});
+
+/* ══════ 점 따라가기 ══════ */
+API.trPick=function(){if(!S.clips.length){say('먼저 영상을 골라요','bad');return}멈춤();V.picking=true;qs('stage').classList.add('그림중');say('영상 위에서 따라갈 곳을 톡 눌러요')};
+function trTarget(){var v=qs('trT')?V.trT:'cap';if(V.trT==='stk'){var d=S.stk[S.stk.length-1];return d?{o:d}:null}var c=S.caps[selCap];return c?{o:c}:null}
+V.trT='cap';
+(function(){var st=qs('stage');
+  st.addEventListener('pointerdown',function(e){if(!V.picking)return;var r=st.getBoundingClientRect();V.pt={x:r2(cl((e.clientX-r.left)/r.width,0,1)),y:r2(cl((e.clientY-r.top)/r.height,0,1)),T:T};
+    V.picking=false;st.classList.remove('그림중');V.eatClick=Date.now();e.preventDefault();e.stopImmediatePropagation();say('따라갈 곳을 골랐어요. "따라가기 시작"을 눌러요','good');덧그림();sync()},true);
+  st.addEventListener('click',function(e){if(V.eatClick&&Date.now()-V.eatClick<600){V.eatClick=0;e.stopImmediatePropagation();e.preventDefault()}},true)})();
+API.trGo=function(){if(!V.pt){say('먼저 따라갈 곳을 골라요','bad');return}var tg=trTarget();if(!tg){say(V.trT==='stk'?'먼저 스티커를 붙여요':'먼저 자막을 골라요','bad');return}
+  var w=원본때(V.pt.T);if(!w||w.p.rev||w.p.still||w.p.card){say('거꾸로·멈춘 장면·제목 조각에서는 따라갈 수 없어요. 보통 장면에서 점을 골라요','bad');return}
+  if(!EasyEditPhone.trackPoint){say('이 앱 판에서는 안 돼요','bad');return}
+  var c=S.clips[w.ci];V.trk={ci:w.ci,o:tg.o,tag:'t'+(++V.trkSerial),clip:c};
+  say('점을 따라가는 중이에요. 길수록 조금 걸려요…');EasyEditPhone.trackPoint(JSON.stringify({s:c.s,a:r2(w.t),b:c.b,x:V.pt.x,y:V.pt.y,tag:V.trk.tag}))};
+window.추적됨=function(s){var o;try{o=JSON.parse(s)}catch(e){return}var q=V.trk;if(o.tag&&q&&o.tag!==q.tag)return;V.trk=null;
+  if(!o.ok){say(o.msg||'따라가지 못했어요','bad');return}if(!q){return}var ci=S.clips.indexOf(q.clip);if(ci<0){say('조각이 바뀌어서 다시 해요','bad');return}
+  var tp=[],last=-1;(o.pts||[]).forEach(function(p){var t=r2(결과때(ci,p[0]));if(t>last+1e-6){tp.push([t,r2(p[1]),r2(p[2])]);last=t}});
+  if(tp.length<2){say('따라간 점이 너무 적어요. 다른 곳을 골라 다시 해요','bad');return}
+  if(tp.length>4000)tp=tp.slice(0,4000);q.o.tp=tp;V.pt=null;바뀜();say('점을 '+tp.length+'곳 따라갔어요. 틀어 보면 따라다녀요 (이 점 앞 장면은 첫 자리에 서 있어요)','good')};
+API.trClear=function(){var tg=trTarget();if(!tg||!tg.o.tp){say('지울 따라가기가 없어요','bad');return}delete tg.o.tp;바뀜();say('따라가기를 지웠어요','good')};
+
+/* ══════ 모양 가리기 ══════ */
+function mkObj(){if(V.mkT==='ly'){var L=curLy();return L?{get:function(){return L.mask},set:function(m){if(m)L.mask=m;else delete L.mask}}:null}
+  return{get:function(){return S.mask},set:function(m){S.mask=m||null}}}
+function mkRead(m){return{type:+m.type||0,cx:r2(+qs('mkCx').value),cy:r2(+qs('mkCy').value),w:r2(+qs('mkW').value),h:r2(+qs('mkH').value),f:r2(+qs('mkF').value),ang:r2(+qs('mkAng').value),inv:qs('mkInv').checked}}
+function mkChange(){var h=mkObj();if(!h){say('먼저 겹 영상을 골라요','bad');return}var m=h.get();if(!m){m={type:1}}var n=mkRead(m);h.set(n.type?n:null);덧그림()}
+['mkCx','mkCy','mkW','mkH','mkF','mkAng'].forEach(function(id){qs(id).addEventListener('input',function(){var h=mkObj();if(!h||!h.get())return;mkChange()});qs(id).addEventListener('change',function(){if(mkObj()&&mkObj().get())바뀜()})});
+qs('mkInv').addEventListener('change',function(){var h=mkObj();if(!h||!h.get())return;mkChange();바뀜()});
+qs('mkDim').addEventListener('input',function(){S.maskdim=r2(+this.value);덧그림()});qs('mkDim').addEventListener('change',function(){바뀜()});
+
+/* ══════ 색 고치기 ══════ */
+var CLR={clBr:'br',clCt:'ct',clSat:'sat',clTemp:'temp',clTint:'tint',clHi:'hi',clSh:'sh'};
+function clRead(){var c={br:0,ct:0,sat:0,temp:0,tint:0,hi:0,sh:0},any=false;Object.keys(CLR).forEach(function(id){var v=r2(+qs(id).value);c[CLR[id]]=v;if(v)any=true});S.color=any?c:null;S.vig=r2(+qs('clVig').value)}
+Object.keys(CLR).concat(['clVig']).forEach(function(id){qs(id).addEventListener('input',function(){clRead();colorApply()});qs(id).addEventListener('change',function(){바뀜()})});
+API.clReset=function(){S.color=null;S.vig=0;바뀜();say('색 고친 것을 모두 되돌렸어요','good')};
+function colorApply(){var w=원본때(T);if(w&&vids[w.p.s])보이기(w.p)}
+
+/* ══════ 제목 그림 ══════ */
+function cdCard(){return{t:(qs('cdT').value||'').slice(0,40)||'제목을 써요',sub:(qs('cdS').value||'').slice(0,40),st:V.cdSt}}
+API.cdPrev=function(){if(!EasyEditPhone.cardPreview){say('이 앱 판에서는 안 돼요','bad');return}var c=cdCard(),h=stageH(),im=cardImg(c,h,function(ok){API.cdPrev2(c,h,ok)});if(im)API.cdPrev2(c,h,true);else say('그림을 그리는 중이에요…')};
+API.cdPrev2=function(c,h,ok){var el=qs('cdImg');if(!ok){say('그림을 그리지 못했어요','bad');return}el.src=V.cards[cardKey(c,h)];el.style.display='block';say('이렇게 그려졌어요','good')};
+API.cdIns=function(){if(!S.clips.length){say('먼저 영상을 골라요','bad');return}멈춤();조각계산();var ln=+V.cdLn||3,idx=V.cdWh==='front'?0:V.cdWh==='end'?S.clips.length:Math.min(S.clips.length,sel+1);
+  cardClipAt(cdCard(),ln,idx);say('제목 조각을 넣었어요 ('+ln+'초). 마음에 안 들면 되돌리기를 눌러요','good')};
+API.cdLy=function(){if(!S.clips.length){say('먼저 영상을 골라요','bad');return}멈춤();var c=cdCard();
+  S.layers.push({id:V.nid++,k:'card',s:0,at:r2(T),x:0.5,y:0.5,sz:0.8,op:1,rot:0,len:+V.cdLn||3,card:c});V.selLy=S.layers.length-1;바뀜();say('영상 위에 겹 제목으로 넣었어요','good')};
+/* 뒤쪽 것을 같은 만큼 밀기 (제목 조각을 끼울 때) */
+function 밀기(from,dt){var f=from-1e-6;
+  S.caps.forEach(function(c){if(c.s>=f){c.s=r2(c.s+dt);c.e=r2(c.e+dt);if(c.tp)c.tp.forEach(function(p){p[0]=r2(p[0]+dt)})}});
+  S.draws.forEach(function(c){if(c.s>=f){c.s=r2(c.s+dt);c.e=r2(c.e+dt)}});
+  S.stk.forEach(function(c){if(c.s>=f){c.s=r2(c.s+dt);c.e=r2(c.e+dt);if(c.tp)c.tp.forEach(function(p){p[0]=r2(p[0]+dt)})}});
+  S.rec.forEach(function(c){if(c.t>=f)c.t=r2(c.t+dt)});S.sfx.forEach(function(c){if(c.t>=f)c.t=r2(c.t+dt)});
+  if(S.pip&&S.pip.at>=f)S.pip.at=r2(S.pip.at+dt);S.layers.forEach(function(L){if(L.at>=f)L.at=r2(L.at+dt)})}
+function cardClipAt(card,ln,idx){조각계산();var at=idx<=0?0:idx>=S.clips.length?TOT:조각시작(idx);밀기(at,ln);
+  S.clips.splice(idx,0,{s:(S.clips[0]||{}).s||0,a:0,b:r2(ln),sp:1,z:1,zx:0,zy:0,fr:[],card:card});sel=idx;바뀜();찾아가기(at)}
+
+/* ══════ 한 줄로 영상 만들기 (폰 안 규칙) ══════ */
+var LABELS=[[/백\s*스윙/,'백스윙'],[/다운\s*스윙/,'다운스윙'],[/임팩트|공\s*맞/,'임팩트'],[/피니시/,'피니시'],[/어드레스/,'어드레스'],[/퍼팅|퍼터/,'퍼팅'],[/어프로치/,'어프로치'],[/드라이버/,'드라이버'],[/아이언/,'아이언'],[/벙커/,'벙커'],[/그립/,'그립'],[/템포|리듬/,'템포'],[/체중/,'체중 이동'],[/스윙/,'스윙']];
+function genParse(line){var r={label:'',focus:/머리|고정|눈|시선|무릎|손목|팔|어깨|골반|체중|중심|축/.test(line),slow:/느리게|슬로|천천히|자세히|느린/.test(line),impact:/임팩트|공\s*맞|타구|맞는\s*순간|딱/.test(line),mood:'sport'};
+  for(var i=0;i<LABELS.length;i++)if(LABELS[i][0].test(line)){r.label=LABELS[i][1];break}
+  if(/감동|추억|눈물/.test(line))r.mood='moving';else if(/신나|경쾌|활기|밝게/.test(line))r.mood='bright';else if(/편안|차분|조용|부드럽/.test(line))r.mood='chill';else if(/문제|실수|안\s*되|고쳐|교정/.test(line))r.mood='tense';
+  return r}
+var GEN={moving:{st:'dark',m:'moving',cs:'shadow'},bright:{st:'sunset',m:'bright',cs:'yellow'},chill:{st:'sky',m:'chill',cs:'sky'},tense:{st:'navy',m:'tense',cs:'red'},sport:{st:'green',m:'sport',cs:'bandB'}};
+var genState=null;
+API.genRun=function(){var line=(qs('genT').value||'').trim();if(!line){say('한 줄을 먼저 써 주세요','bad');return}if(!S.clips.length){say('먼저 영상을 골라요','bad');return}
+  멈춤();조각계산();var kw=genParse(line),G=GEN[kw.mood],hd=2.5,notes=[];
+  cardClipAt({t:line.slice(0,40),sub:kw.label?'레슨 · '+kw.label:'오늘의 레슨',st:G.st},hd,0);notes.push('제목 그림');
+  var first=1;sel=first;조각계산();
+  글넣기(line.slice(0,40),hd,hd+3.5,0.7,G.cs);notes.push('자막');
+  if(kw.focus){S.stk.push({k:'ring',x:0.5,y:0.28,sz:0.26,s:r2(hd),e:r2(hd+3.5),an:'pop'});notes.push('강조 동그라미')}
+  if(kw.slow&&!kw.impact){S.clips.forEach(function(c,i){if(i>0&&!c.card&&!c.rev){c.sp=0.5;c.sm=true}});notes.push('부드럽게 느리게')}
+  바뀜();genState={kw:kw,G:G,notes:notes};
+  if(kw.impact&&EasyEditPhone.findImpact){sel=first;say('공 맞는 소리를 찾는 중이에요…');귀부름('gen')}else genFinish()};
+function genFinish(){var g=genState;genState=null;if(!g)return;var G=g.G;
+  글넣기('오늘도 굿샷!',Math.max(0,TOT-2),TOT,0.7,'gold');g.notes.push('끝 인사');바뀜();
+  if(qs('genAC').checked&&EasyEditPhone.autoCaption){g.notes.push('말 자막');setTimeout(자동자막부름,50)}
+  qs('genInfo').textContent='넣은 것: '+g.notes.join(' · ')+(g.kw.impact?'':' (공 맞는 순간 느리게는 "임팩트·공 맞는 순간" 말이 있을 때 넣어요)');
+  say('한 줄로 편집했어요: '+g.notes.join(', ')+'. 마음에 안 들면 되돌리기를 눌러요','good');합친음악(G.m)}
+var _dc24=window.딱찾음;
+window.딱찾음=function(s){if(귀용도!=='gen')return _dc24(s);var o;try{o=JSON.parse(s)}catch(e){o={ok:false,msg:''}}귀용도='';
+  if(!o.ok){say((o.msg||'공 맞는 소리를 못 찾았어요')+' 느리게는 건너뛰고 나머지만 넣어요','bad');if(genState)genState.notes.push('(공 소리 못 찾음)');genFinish();return}
+  var ci=-1;for(var i=0;i<S.clips.length;i++){var c=S.clips[i];if(!c.card&&c.s===o.s&&o.at>=c.a&&o.at<=c.b){ci=i;break}}
+  if(ci>=0){임팩트곡선(ci,o.at);if(genState)genState.notes.push('공 맞는 곳 아주 느리게')}genFinish()};
+
+/* ══════ 작업 저장·불러오기·보내기 ══════ */
+function pjPack(){return JSON.stringify({pk24:1,when:new Date().toISOString(),S:S,src:SRC.map(function(x){return x?{name:x.name,sec:x.sec,w:x.w,h:x.h}:null})})}
+function pjSlotKey(n){return 'pk24_slot_'+n}
+API.pjSave=function(){if(!S.clips.length){say('저장할 작업이 없어요','bad');return}try{localStorage.setItem(pjSlotKey(V.slot),pjPack());say('칸 '+V.slot+' 에 저장했어요','good')}catch(e){say('폰 안에 저장하지 못했어요. 파일로 내보내 보세요','bad')}sync()};
+API.pjDel=function(){try{localStorage.removeItem(pjSlotKey(V.slot))}catch(e){}say('칸 '+V.slot+' 을 비웠어요','good');sync()};
+API.pjLoad=function(){var t=null;try{t=localStorage.getItem(pjSlotKey(V.slot))}catch(e){}if(!t){say('이 칸은 비어 있어요','bad');return}pjApply(t)};
+API.pjFile=function(){if(!S.clips.length){say('저장할 작업이 없어요','bad');return}if(!EasyEditPhone.saveProjectFile){say('이 앱 판에서는 안 돼요','bad');return}EasyEditPhone.saveProjectFile('작업',pjPack())};
+API.pjShare=function(){if(!S.clips.length){say('보낼 작업이 없어요','bad');return}if(!EasyEditPhone.shareText){say('이 앱 판에서는 안 돼요','bad');return}EasyEditPhone.shareText('pickycut 작업',pjPack())};
+API.pjOpen=function(){if(!EasyEditPhone.pickProject){say('이 앱 판에서는 안 돼요','bad');return}EasyEditPhone.pickProject()};
+window.프로젝트저장됨=function(s){var o;try{o=JSON.parse(s)}catch(e){return}say(o.msg||(o.ok?'저장했어요':'저장하지 못했어요'),o.ok?'good':'bad')};
+window.프로젝트읽음=function(t){if(!t){say('불러오지 못했어요 (파일을 고르지 않았거나 읽을 수 없어요)','bad');return}pjApply(t)};
+function pjNeed(S2){var n=0;function u(i){if(typeof i==='number'&&i+1>n)n=i+1}
+  (S2.clips||[]).forEach(function(c){if(!c.card)u(c.s)});(S2.layers||[]).forEach(function(L){if(L.k!=='card')u(L.s)});if(S2.pip)u(S2.pip.s);
+  ['cmp'].forEach(function(k){if(S2[k]){if(S2[k].a)u(S2[k].a.s);if(S2[k].b)u(S2[k].b.s)}});return n}
+function pjApply(t){var o;try{o=JSON.parse(t)}catch(e){say('이 파일은 pickycut 작업이 아니에요','bad');return}
+  if(!o||!o.pk24||!o.S||!Array.isArray(o.S.clips)){say('이 파일은 pickycut 작업이 아니에요','bad');return}
+  var need=pjNeed(o.S),have=SRC.filter(Boolean).length;
+  if(have>=need&&need>0){pjSet(o)}
+  else{V.pending=o;var names=(o.src||[]).filter(Boolean).map(function(x){return x.name}).slice(0,need).join(', ');
+    say('저장했던 영상 '+need+'개를 같은 순서로 골라 주세요 ('+names+'). 다 고르면 자동으로 불러와요','good');
+    qs('pjInfo').textContent='기다리는 중: 영상 '+need+'개 필요 · '+names;
+    if(EasyEditPhone.pickLocal&&!S.clips.length)EasyEditPhone.pickLocal()}}
+function pjSet(o){S=o.S;새칸채움();S.layers.forEach(function(L){if(!L.id)L.id=V.nid++;V.nid=Math.max(V.nid,L.id+1)});V.pending=null;sel=cl(sel,0,Math.max(0,S.clips.length-1));selCap=-1;V.selLy=S.layers.length?0:-1;
+  뒤=[];앞=[];마지막='';$('empty').hidden=true;$('editor').hidden=false;document.querySelectorAll('.도구').forEach(function(b){b.disabled=false});$('make').disabled=false;기록();다시그림();say('작업을 불러왔어요','good');sync()}
+var _gl24=window.골라짐;
+window.골라짐=function(s){
+  if(V.lyPick){V.lyPick=false;var o;try{o=JSON.parse(s)}catch(e){return}if(!o.ok){say(o.msg,'bad');return}
+    SRC[o.i]={name:o.name,sec:o.sec,w:o.w||1080,h:o.h||1920,fps:o.fps||30,strip:[]};
+    S.layers.push({id:V.nid++,k:'v',s:o.i,a:0,b:r2(o.sec),at:r2(T),x:0.75,y:0.25,sz:0.35,op:1,rot:0,vol:1,green:false});V.selLy=S.layers.length-1;바뀜();
+    say('겹 영상을 넣었어요 ('+o.sec.toFixed(1)+'초). 자리·크기를 정해요','good');return}
+  _gl24(s);
+  if(V.pending){var o2=V.pending;if(SRC.filter(Boolean).length>=pjNeed(o2.S))pjSet(o2)}};
+
+/* ══════ 목소리 듣기·흔들림 미리·부드러운 느리게 ══════ */
+API.vtTry=function(){if(!EasyEditPhone.voiceTry){say('이 앱 판에서는 안 돼요','bad');return}var c=S.clips[sel];if(!c)return;멈춤();
+  var r=S.rec&&S.rec.length?S.rec[S.rec.length-1]:null,q=r?{fx:r.fx||'none',id:r.id}:{fx:S.ovfx||'none',s:c.s,a:c.a};
+  if(!r&&(S.ovfx||'none')==='none')say('목소리 효과를 정하지 않아서 원래 소리를 들려 줘요');else say('목소리를 만드는 중이에요…');EasyEditPhone.voiceTry(JSON.stringify(q))};
+window.목소리들음=function(s){var o;try{o=JSON.parse(s)}catch(e){return}if(!o.ok){say(o.msg||'들려 주지 못했어요','bad');return}qs('vtInfo').textContent='방금 '+(+o.sec).toFixed(1)+'초를 들려 줬어요';say('들려 주는 중이에요','good')};
+qs('stabPrev').addEventListener('change',function(){if(!this.checked){V.stab=null;덧그림();return}
+  var c=S.clips[sel];if(!c||c.rev||c.card){this.checked=false;say('보통 조각을 골라요','bad');return}if(!EasyEditPhone.stabPreview){this.checked=false;say('이 앱 판에서는 안 돼요','bad');return}
+  V.stab={c:c,on:false};qs('spInfo').textContent='흔들림을 재는 중이에요…';EasyEditPhone.stabPreview(JSON.stringify({s:c.s,a:c.a,b:c.b,sp:c.sp||1}))});
+window.흔들잡기미리=function(s){var o;try{o=JSON.parse(s)}catch(e){return}if(!o.ok){V.stab=null;qs('stabPrev').checked=false;say(o.msg||'재지 못했어요','bad');qs('spInfo').textContent='';return}
+  if(!V.stab)return;V.stab.t=o.t;V.stab.dx=o.dx;V.stab.dy=o.dy;V.stab.zoom=o.zoom||1.08;V.stab.on=true;qs('spInfo').textContent='흔들림을 잡은 모습을 보여 줘요 (화면을 '+(((V.stab.zoom-1)*100)|0)+'% 확대해서 잡아요)';덧그림()};
+function stabAt(){var q=V.stab;if(!q||!q.on)return;var w=원본때(T);if(!w||w.p.still||w.p.rev||w.p.card||S.clips[w.ci]!==q.c)return;
+  var v=vids[w.p.s];if(!v)return;var t=T-w.p.o,ts=q.t,n=ts.length;if(!n)return;var i=0;while(i<n-1&&ts[i+1]<=t)i++;var j=Math.min(n-1,i+1),u=j>i?cl((t-ts[i])/Math.max(1e-6,ts[j]-ts[i]),0,1):0;
+  var dx=q.dx[i]+(q.dx[j]-q.dx[i])*u,dy=q.dy[i]+(q.dy[j]-q.dy[i])*u;v.style.transform=(v._base||'')+' scale('+q.zoom+') translate('+(dx*50)+'%,'+(-dy*50)+'%)'}
+qs('smOn').addEventListener('change',function(){var c=S.clips[sel];if(!c){this.checked=false;return}if(this.checked&&!(c.sp<1)){this.checked=false;say('먼저 속도 도구에서 이 조각을 1배보다 느리게 해요','bad');return}if(this.checked)c.sm=true;else delete c.sm;바뀜()});
+qs('pipVol').addEventListener('input',function(){var p=S.pip;if(!p)return;p.vol=r2(+this.value)});qs('pipVol').addEventListener('change',function(){if(S.pip)바뀜()});
+
+/* ══════ 칩 ══════ */
+function chip(k,v){
+  if(k==='kfT'){V.kfT=v;sync()}
+  else if(k==='kfE'){V.kfE=v;chipOn(k,v);var tg=kfTarget();if(tg&&tg.o.kf){var r=tg.o.kf.filter(function(x){return Math.abs(x.t-(T-tg.t0))<0.05})[0];if(r){r.e=+v;바뀜()}}}
+  else if(k==='trT'){V.trT=v;sync()}
+  else if(k==='mkT'){V.mkT=v;sync()}
+  else if(k==='mkType'){var h=mkObj();if(!h){say('먼저 겹 영상을 골라요','bad');return}var m=h.get()||{type:0,cx:0.5,cy:0.5,w:0.5,h:0.5,f:0.2,ang:0,inv:false};m.type=+v;if(m.type)h.set(m);else h.set(null);바뀜()}
+  else if(k==='cdSt'){V.cdSt=v;chipOn(k,v)}else if(k==='cdLn'){V.cdLn=v;chipOn(k,v)}else if(k==='cdWh'){V.cdWh=v;chipOn(k,v)}
+  else if(k==='pjSlot'){V.slot=+v;sync()}}
+
+/* ══════ 판 다시 채우기 ══════ */
+function setV(id,v){var e=qs(id);if(e&&document.activeElement!==e)e.value=v}
+function sync(){fixIdx();
+  chipOn('kfT',V.kfT);chipOn('kfE',V.kfE);chipOn('trT',V.trT);chipOn('mkT',V.mkT);chipOn('cdSt',V.cdSt);chipOn('cdLn',V.cdLn);chipOn('cdWh',V.cdWh);chipOn('pjSlot',V.slot);
+  var L=curLy(),lb=qs('lyList');
+  if(lb)lb.innerHTML=S.layers.length?S.layers.map(function(l,i){return '<button class="작은단추'+(i===V.selLy?' 주':'')+'" data-i="'+i+'" style="margin:2px">'+lyName(l,i)+'</button>'}).join(''):'<p>아직 겹친 것이 없어요</p>';
+  if(L){qs('lyAt').max=Math.max(1,TOT);setV('lyAt',L.at);setV('lyLen',lyLen(L));setV('lyX',L.x);setV('lyY',L.y);setV('lySz',L.sz);setV('lyOp',L.op==null?1:L.op);setV('lyRot',L.rot||0);setV('lyVol',L.vol==null?1:L.vol);
+    qs('lyGreen').checked=!!L.green;if(L.k==='card'){setV('lyCT',(L.card||{}).t||'');setV('lyCS',(L.card||{}).sub||'')}
+    qs('lyInfo').textContent=lyName(L,V.selLy)+(L.kf?' · 열쇠 '+L.kf.length+'개':'')+(L.mask?' · 가림 있음':'')}
+  else qs('lyInfo').textContent='겹 영상이나 겹 제목을 더하면 여기서 고쳐요';
+  var tg=kfTarget();if(tg){var c=kfCur(tg);setV('kfX',r2(c.x));setV('kfY',r2(c.y));setV('kfSc',r2(c.sc));setV('kfRot',r2(c.rot));setV('kfOp',r2(c.op));
+    qs('kfInfo').textContent=tg.o.kf?'열쇠 '+tg.o.kf.length+'개 · '+tg.o.kf.map(function(r){return mmss(r.t)}).join(' / '):'열쇠가 아직 없어요 (시각 '+mmss(Math.max(0,T-tg.t0))+')'}
+  else qs('kfInfo').textContent=V.kfT==='ly'?'먼저 겹 영상을 골라요':V.kfT==='cap'?'먼저 자막을 골라요':'먼저 스티커를 붙여요';
+  var tt=trTarget();qs('trInfo').textContent=(V.pt?'고른 점 있음 · ':'점을 아직 안 골랐어요 · ')+(tt?(tt.o.tp?'따라가기 '+tt.o.tp.length+'곳 들어 있음':'따라가기 없음'):(V.trT==='stk'?'스티커가 없어요':'자막을 고르지 않았어요'));
+  var h=mkObj(),m=h&&h.get();chipOn('mkType',m?m.type:0);if(m){setV('mkCx',m.cx);setV('mkCy',m.cy);setV('mkW',m.w);setV('mkH',m.h);setV('mkF',m.f);setV('mkAng',m.ang||0);qs('mkInv').checked=!!m.inv}
+  setV('mkDim',S.maskdim==null?0.9:S.maskdim);qs('mkInfo').textContent=m?'가리는 모양: '+['','동그라미','네모','줄'][m.type]:'가리지 않아요';
+  var c2=S.color||{};Object.keys(CLR).forEach(function(id){setV(id,c2[CLR[id]]||0)});setV('clVig',S.vig||0);
+  qs('clInfo').textContent=(S.color||S.vig)?'색을 고쳤어요':'색을 안 고쳤어요';
+  var cl0=S.clips[sel];qs('smOn').checked=!!(cl0&&cl0.sm);qs('smInfo').textContent=cl0&&cl0.sp<1?'':'이 조각이 1배보다 느릴 때만 켤 수 있어요';
+  if(S.pip)setV('pipVol',S.pip.vol==null?1:S.pip.vol);
+  var t=null;try{t=localStorage.getItem(pjSlotKey(V.slot))}catch(e){}qs('pjInfo').textContent=V.pending?qs('pjInfo').textContent:'칸 '+V.slot+': '+(t?'저장됨 (클립 '+((JSON.parse(t).S||{}).clips||[]).length+'개)':'비어 있음')}
+
+/* ══════ 기존 함수에 끼워 넣기 ══════ */
+var _bi24=보이기;
+보이기=function(p){_bi24(p);var v=vids[p.s];if(!v)return;v._base=v.style.transform;var f=colorFilter();if(f)v.style.filter=(v.style.filter?v.style.filter+' ':'')+f};
+var _dg24=덧그림;
+덧그림=function(){_dg24();var st=qs('stage'),W=st.clientWidth,H=st.clientHeight;if(!W)return;
+  qs('caps').querySelectorAll('.capOv').forEach(function(d){var c=S.caps[+d.dataset.i],k=열쇠자리(c,'cap');if(!k)return;d.style.left=(k.x*100)+'%';d.style.top=(k.y*100)+'%';d.style.transform='translate(-50%,-50%) rotate('+k.rot+'deg) scale('+k.sc+')';d.style.opacity=k.op});
+  lyDraw();stabAt();
+  var mo=qs('mkOv');if(S.mask&&S.mask.type){mo.style.display='block';mo.style.opacity=S.maskdim==null?0.9:S.maskdim;putMask(mo,S.mask,!!S.mask.inv)}else mo.style.display='none';
+  var vo=qs('vigOv');if(S.vig>0){vo.style.display='block';vo.style.background='radial-gradient(ellipse at center,transparent '+(75-S.vig*45)+'%,rgba(0,0,0,'+(S.vig*0.85).toFixed(2)+') 100%)'}else vo.style.display='none';
+  var co=qs('cdOv'),w=원본때(T);if(w&&w.p.card&&S.clips[w.ci]&&S.clips[w.ci].card){var im=cardImg(S.clips[w.ci].card,stageH(),function(){덧그림()});if(im){if(co.src!==im)co.src=im;co.style.display='block'}else co.style.display='none'}else co.style.display='none';
+  var mk=qs('trMk');if(V.pt&&Math.abs(T-V.pt.T)<0.5){mk.style.display='block';mk.style.left=(V.pt.x*W)+'px';mk.style.top=(V.pt.y*H)+'px'}else mk.style.display='none'};
+var _mj24=멈춤;
+멈춤=function(){_mj24();Object.keys(LYEL).forEach(function(id){var e=LYEL[id].el;if(e&&e.pause&&!e.paused)e.pause()})};
+var _pc24=판채움;판채움=function(){_pc24();sync()};
+var _sk24=새칸채움;새칸채움=function(){_sk24();S.layers=S.layers||[];S.layers.forEach(function(L){if(!L.id)L.id=V.nid++;V.nid=Math.max(V.nid,L.id+1)});fixIdx()};
+var _pi24=표시;
+표시=function(){_pi24();var m=document.querySelector('.도구[data-tool=more]');
+  if(m&&(S.layers.length||S.color||S.vig>0||S.mask||S.clips.some(function(c){return c.card||c.sm})||S.caps.some(function(c){return c.kf||c.tp})||S.stk.some(function(c){return c.kf||c.tp})))m.classList.add('바뀜')};
+var _dz24=더쪽열기;
+더쪽열기=function(m){if(m!=='ly')V.lyPick=false;if(m!=='tr24'&&V.picking){V.picking=false;qs('stage').classList.remove('그림중')}if(m!=='x24'&&V.stab){V.stab=null;qs('stabPrev').checked=false}_dz24(m);sync()};
+S.layers.forEach(function(L){if(!L.id)L.id=V.nid++});
+/* ══════ 틀 15개 더 (모두 앱이 만든 색·그림·음악) ══════ */
+(function(){var 목록=[
+ ['rain','비 오는 날: 차분한 색+검게 넘기기+빗소리 느낌 음악','calmdim','black','비 오는 날의 스윙',0.72,'blueBand','rainy',null],
+ ['sport24','스포츠 중계: 선명한 색+빠른 확대+힘찬 음악','crisp','fastZoom','오늘의 하이라이트',0.72,'red','sport','bolt'],
+ ['cute','귀엽게: 파스텔 색+커지며 넘기기+귀여운 음악','pastel','grow','귀염 뿜뿜 스윙',0.72,'pink','cute','heart'],
+ ['sunset24','저녁노을: 노을 색+줄어들며 넘기기+노을 음악','dusk','zoomOut','노을 속의 한 타',0.72,'orangeBand','sunset',null],
+ ['mystery','미스터리: 흑백+검게 넘기기+수수께끼 음악','noir','black','무슨 일이?',0.72,'blackBandS','mystery','qm'],
+ ['party','파티: 통통 튀는 색+번쩍 넘기기+신나는 음악','pop','flash','오늘은 파티!',0.72,'neon','party','star5'],
+ ['hero','영웅처럼: 진한 색+확대+웅장한 음악','drama','zoom','나는 영웅!',0.72,'gold','hero','crown'],
+ ['trailer','예고편: 영화 색+검게 넘기기+예고편 음악','cine','black','곧 공개',0.72,'whiteGlow','trailer',null],
+ ['cozy','포근하게: 가을 색+하얗게 넘기기+포근한 음악','autumn','white','포근한 오후',0.72,'brownGold','cozy',null],
+ ['fresh','상쾌하게: 민트 색+밀며 넘기기+산뜻한 음악','mint','push','상쾌한 아침',0.72,'mintS','breeze','sun'],
+ ['lofi24','잔잔한 로파이: 바랜 색+넘김 없음+잔잔한 음악','fade','none','천천히 가요',0.72,'basic','lofi',null],
+ ['picnic','소풍: 맑은 색+옆으로 밀기+소풍 음악','sunny','pushR','소풍 가는 길',0.72,'sky','picnic','cloud'],
+ ['thanks24','고마움: 장밋빛+하얗게 넘기기+고마운 음악','rose','white','고맙습니다',0.72,'softPink','thanks','heart'],
+ ['trophy24','우승: 황금색+돌며 넘기기+웅장한 음악','golden','spin','우승!',0.72,'gold','epic','trophy'],
+ ['swingnote','스윙 메모: 깨끗한 색+넘김 없음+스윙 선 그림','clean2','none','스윙 메모',0.72,'basic',null,'swingline']];
+  목록.forEach(function(r){틀목록.push({k:r[0],n:r[1],f:function(){꾸밈(r[2],r[3]);글넣기(r[4],0,Math.min(2.5,TOT),r[5],r[6]);
+    if(r[8]){if(S.stk.length>=20){say('스티커는 20개까지예요','bad')}else S.stk.push({k:r[8],x:0.5,y:0.2,sz:0.3,s:0,e:r2(Math.min(TOT,2.5))})}
+    바뀜();if(r[7])합친음악(r[7])}})});
+  var b=$('tplMore');if(b)목록.forEach(function(r){var x=document.createElement('button');x.className='작은단추';x.textContent=r[1];x.onclick=function(){틀23(r[0])};b.appendChild(x)})})();
+/* ══════ 12-11 알아서 완성: 영상만 고르면 누름 없이 갤러리까지 ══════ */
+var AUTO=null;
+function autoWait(step,fn){clearTimeout(V.autoT);V.autoT=setTimeout(function(){if(AUTO&&AUTO.step===step)fn()},120000)}
+API.autoPick=function(){V.autoNext=true;EasyEditPhone.pickLocal()};
+API.autoRun=function(){if(!S.clips.length){say('먼저 영상을 골라요','bad');return}if(AUTO){say('알아서 완성 하는 중이에요','bad');return}
+  멈춤();AUTO={notes:[],step:'ear'};var ci=-1;for(var i=0;i<S.clips.length;i++)if(!S.clips[i].card){ci=i;break}
+  if(ci<0||!EasyEditPhone.findImpact){autoTitle();return}sel=ci;say('알아서 완성 1/4: 공 맞는 소리를 찾는 중이에요…');귀부름('auto')};
+var _dcA=window.딱찾음;
+window.딱찾음=function(s){if(귀용도!=='auto')return _dcA(s);귀용도='';var o;try{o=JSON.parse(s)}catch(e){o={ok:false}}var c=S.clips[sel];
+  if(o.ok&&c&&!c.card){var sec=(SRC[c.s]||{}).sec||c.b;c.a=r2(Math.max(0,o.at-3));c.b=r2(Math.min(sec,o.at+2.5));바뀜();임팩트곡선(sel,o.at);AUTO.notes.push('공 맞는 곳 앞뒤만 남김','맞는 순간 느리게')}
+  else if(c&&!c.card&&c.b-c.a>15){c.b=r2(c.a+15);바뀜();AUTO.notes.push('15초로 줄임')}
+  autoTitle()};
+function autoTitle(){if(!AUTO)return;조각계산();cardClipAt({t:'오늘의 스윙',sub:'pickycut',st:'green'},2,0);AUTO.notes.push('제목');
+  조각계산();글넣기('오늘도 굿샷!',Math.max(0,TOT-2),TOT,0.7,'gold');바뀜();
+  if(EasyEditPhone.autoCaption){AUTO.step='cap';autoWait('cap',autoMusic);say('알아서 완성 2/4: 영상 속 말을 자막으로 바꾸는 중이에요…');자동자막부름()}else autoMusic()}
+var _acA=window.자동자막;
+window.자동자막=function(s){_acA(s);if(AUTO&&AUTO.step==='cap'){var o;try{o=JSON.parse(s)}catch(e){o={}}if(o.ok&&o.items&&o.items.length)AUTO.notes.push('말 자막 '+o.items.length+'줄');autoMusic()}};
+function autoMusic(){if(!AUTO)return;AUTO.step='mus';autoWait('mus',autoSave);say('알아서 완성 3/4: 음악을 만드는 중이에요…');합친음악('sport')}
+var _mgA=window.음악골라짐;
+window.음악골라짐=function(s){_mgA(s);if(AUTO&&AUTO.step==='mus'){var o;try{o=JSON.parse(s)}catch(e){o={}}if(o.ok)AUTO.notes.push('음악');autoSave()}};
+function autoSave(){if(!AUTO)return;clearTimeout(V.autoT);AUTO.step='save';say('알아서 완성 4/4: 갤러리에 저장하는 중이에요…');make();if(!$('make').disabled){AUTO=null}}
+var _ddA=window.다됨;
+window.다됨=function(s){_ddA(s);if(AUTO&&AUTO.step==='save'){var o;try{o=JSON.parse(s)}catch(e){o={}}var n=AUTO.notes;AUTO=null;if(o.ok)say('알아서 완성 끝! 갤러리에 저장했어요. 넣은 것: '+n.join(', ')+'. 고칠 곳은 아래 도구로 고쳐 다시 저장해요','good')}};
+var _glA=window.골라짐;
+window.골라짐=function(s){_glA(s);if(V.autoNext){V.autoNext=false;var o;try{o=JSON.parse(s)}catch(e){o={}}if(o.ok)setTimeout(API.autoRun,500)}};
+window.V24=API;API.열쇠자리=열쇠자리;API.kfEval=kfEval;API.tpEval=tpEval;API.genParse=genParse;API.maskCss=maskCss;API.colorFilter=colorFilter;API.V=V;API.pjPack=pjPack;API.pjApply=pjApply;
+})();
+
+아래높이();더쪽열기('');
+</script>
+<audio id="mu" loop preload="auto"></audio>
+</body></html>
