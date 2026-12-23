@@ -1,0 +1,36 @@
+plugins { id 'com.android.application' }
+// pickycut: on-device golf swing video editor (Media3 Transformer, Apache-2.0).
+android {
+    namespace 'kr.easyedit.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'kr.pickycut.app'
+        minSdk 29
+        targetSdk 34
+        versionCode 20
+        versionName '2.6.1'
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+    }
+    // 서명 열쇠는 소스 밖(짓는 PC 의 keys 폴더). 없으면 release 는 서명 없이 나온다.
+    def keyFile = file('../../keys/easyedit_release.properties')
+    def keyProps = new Properties()
+    if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+    signingConfigs {
+        release {
+            if (keyFile.exists()) {
+                storeFile file(keyProps['storeFile']); storePassword keyProps['storePassword']
+                keyAlias keyProps['keyAlias']; keyPassword keyProps['keyPassword']
+            }
+        }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.release } }
+    lint { checkReleaseBuilds false; abortOnError false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation 'androidx.media3:media3-transformer:1.4.1'
+    implementation 'androidx.media3:media3-effect:1.4.1'
+    implementation 'androidx.media3:media3-common:1.4.1'
+    implementation 'com.google.mlkit:segmentation-selfie:16.0.0-beta6'
+}
